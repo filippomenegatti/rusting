@@ -49,6 +49,11 @@ nav a small{display:block;color:var(--mute);font-size:13px;font-weight:400}
 .dot{flex:none;width:22px;height:22px;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center;font-size:12px;font-weight:600;color:var(--mute)}
 .dot.done{background:var(--ok);border-color:var(--ok);color:#fff}
 .dot.part{border-color:var(--ok);color:var(--ok)}
+.dot.old{border-color:var(--rust);color:var(--rust);border-style:dashed}
+.vstat{margin:0 0 12px;font-size:15px}
+.vstat.ok{color:var(--ok);font-weight:600}
+.vstat.warn{color:var(--rustd)}
+.iomsg.bad{color:var(--bad);font-weight:600}
 .dot.x{border-color:var(--bad);background:var(--bad);color:#fff}
 .uses{font-size:15.5px;color:var(--mut)}
 #navbtn{display:none}
@@ -232,10 +237,21 @@ details.tests pre{margin-top:8px}
 {
 const KEY = "rust-scrivendo-v1";
 const PLAY_API = "https://play.rust-lang.org/execute";
-let S = { code: {}, done: {}, step: {}, quiz: {}, rev: {} };
+// done: traguardi raggiunti (anche con versioni precedenti dell'app).
+// ok:   per ogni traguardo verificato dal verificatore attuale, la sua versione e l'hash del codice.
+//       Un done senza ok valido viene da una versione precedente e va riverificato.
+// qt:   tentativi rifatti per domanda, per mescolare le opzioni a ogni nuovo tentativo.
+const PARTS = ["code", "done", "step", "quiz", "rev", "ok", "qt"];
+let S = Object.fromEntries(PARTS.map(k => [k, {}]));
 try { const j = JSON.parse(localStorage.getItem(KEY) || "null"); if (j) S = Object.assign(S, j); } catch (e) {}
-for (const k of ["code", "done", "step", "quiz", "rev"]) if (!S[k] || typeof S[k] != "object") S[k] = {};
-const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
+for (const k of PARTS) if (!S[k] || typeof S[k] != "object") S[k] = {};
+let saveFailed = false;
+const save = () => {
+  try { localStorage.setItem(KEY, JSON.stringify(S)); saveFailed = false; }
+  catch (e) { if (!saveFailed) { saveFailed = true; if ($("#nav")) renderNav(route()); } }
+};
+const verified = key => !!S.done[key] && !!S.ok[key] && S.ok[key].v === Verify.VERSION;
+const legacy = key => !!S.done[key] && !verified(key);
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const play = c => "https://play.rust-lang.org/?version=stable&mode=debug&edition=" + Verify.EDITION + "&code=" + encodeURIComponent(c);
@@ -248,7 +264,6 @@ const TOTAL = LESSONS.length + PROJECTS.reduce((a, p) => a + p.steps.length, 0) 
 const pad = n => String(n).padStart(2, "0");
 const ymd = d => d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
 const today = () => ymd(new Date());
-const addDays = n => { const d = new Date(); return ymd(new Date(d.getFullYear(), d.getMonth(), d.getDate() + n)); };
 const fmtDay = s => { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d).toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long" }); };
 
 const KW = "fn|let|mut|if|else|for|in|while|loop|match|return|struct|enum|impl|trait|use|pub|const|break|continue|as|self|Self|true|false|dyn|where|mod|move|ref|static|type|unsafe|crate|super";
@@ -314,56 +329,57 @@ function go(kind, id) {
 }
 
 /* ---------- nav e progressi ---------- */
-function projDone(p) { return p.steps.filter((s, i) => S.done[p.id + "-" + (i + 1)]).length; }
+function projDone(p) { return p.steps.filter((s, i) => verified(p.id + "-" + (i + 1))).length; }
+const OLD = "Superato con una versione precedente dell'app: premi Verifica per confermarlo";
+const dotHTML = (key, label) => verified(key) ? `<span class="dot done">✓</span>` : legacy(key) ? `<span class="dot old" title="${OLD}">↻</span>` : `<span class="dot">${label}</span>`;
 let navMsg = "";
 function renderNav(r) {
   let h = "<h3>Le basi</h3>";
-  h += LESSONS.map((l, i) => `<a href="#lezione-${l.id}" class="${r.kind == "l" && r.id == l.id ? "on" : ""}"><span class="dot ${S.done[l.id] ? "done" : ""}">${S.done[l.id] ? "✓" : i + 1}</span><span>${esc(l.title)}<small>${esc(l.short)}</small></span></a>`).join("");
+  h += LESSONS.map((l, i) => `<a href="#lezione-${l.id}" class="${r.kind == "l" && r.id == l.id ? "on" : ""}">${dotHTML(l.id, i + 1)}<span>${esc(l.title)}<small>${esc(l.short)}</small></span></a>`).join("");
   h += "<h3>Progetti guidati</h3>";
-  const projLink = p => { const d = projDone(p), n = p.steps.length; return `<a href="#progetto-${p.id}" class="${r.kind == "p" && r.id == p.id ? "on" : ""}"><span class="dot ${d == n ? "done" : d ? "part" : ""}">${d == n ? "✓" : d + "/" + n}</span><span>${esc(p.title)}<small>${esc(p.uses)}</small></span></a>`; };
+  const projLink = p => { const d = projDone(p), n = p.steps.length, old = p.steps.some((s, k) => legacy(p.id + "-" + (k + 1))); return `<a href="#progetto-${p.id}" class="${r.kind == "p" && r.id == p.id ? "on" : ""}"><span class="dot ${d == n ? "done" : d ? "part" : old ? "old" : ""}" ${old ? `title="Alcuni passi vanno riverificati"` : ""}>${d == n ? "✓" : d + "/" + n}</span><span>${esc(p.title)}<small>${esc(p.uses)}</small></span></a>`; };
   h += GUIDED.map(projLink).join("");
   h += "<h3>Allenamento</h3>";
-  h += PRACTICE.map((p, i) => { const d = S.done["pratica-" + p.id]; return `<a href="#allenamento-${p.id}" class="${r.kind == "a" && r.id == p.id ? "on" : ""}"><span class="dot ${d ? "done" : ""}">${d ? "✓" : i + 1}</span><span>${esc(p.title)}<small>${esc(p.uses.map(lessonTitle).join(", "))}</small></span></a>`; }).join("");
+  h += PRACTICE.map((p, i) => `<a href="#allenamento-${p.id}" class="${r.kind == "a" && r.id == p.id ? "on" : ""}">${dotHTML("pratica-" + p.id, i + 1)}<span>${esc(p.title)}<small>${esc(p.uses.map(lessonTitle).join(", "))}</small></span></a>`).join("");
   h += "<h3>Rust applicato</h3>" + APPLIED.map(projLink).join("");
   const due = dueQuestions().length, tracked = Object.keys(S.rev).length;
   h += `<h3>Ripasso</h3><a href="#ripasso" class="${r.kind == "r" ? "on" : ""}"><span class="dot ${due ? "part" : tracked ? "done" : ""}">${due || (tracked ? "✓" : "")}</span><span>Domande da ripassare<small>${due ? due + " da fare oggi" : tracked ? "niente per oggi" : "rispondi alle domande nelle lezioni"}</small></span></a>`;
   h += `<h3>I tuoi progressi</h3><div class="io"><button id="exp">Esporta</button><button id="imp">Importa</button><input type="file" id="impf" accept="application/json,.json" hidden></div>
-   <p class="iomsg" id="iomsg" aria-live="polite">${esc(navMsg || "Salvati in questo browser. Esporta un file per spostarli su un altro dispositivo.")}</p>`;
+   <p class="iomsg ${saveFailed ? "bad" : ""}" id="iomsg" aria-live="polite">${esc(saveFailed ? "Attenzione: il browser non riesce a salvare i progressi (memoria piena o navigazione privata). Esporta un file per non perderli." : navMsg || "Salvati in questo browser. Esporta un file per spostarli su un altro dispositivo.")}</p>`;
   $("#nav").innerHTML = h;
   $("#exp").onclick = exportProgress;
   $("#imp").onclick = () => $("#impf").click();
   $("#impf").onchange = e => importProgress(e.target.files[0]);
-  const done = Object.keys(S.done).filter(k => S.done[k] && items().some(x => x.key == k)).length;
-  $("#progtxt").textContent = done + " di " + TOTAL + " esercizi completati";
+  const keys = items().map(x => x.key), done = keys.filter(verified).length, old = keys.filter(legacy).length;
+  $("#progtxt").textContent = done + " di " + TOTAL + " esercizi completati" + (old ? ` · ${old} da riverificare` : "");
   $("#progbar").style.width = (done / TOTAL * 100) + "%";
 }
 function exportProgress() {
-  const data = { app: "rusting", schema: 2, exported: new Date().toString(), code: S.code, done: S.done, step: S.step, quiz: S.quiz, rev: S.rev };
+  const data = { app: "rusting", schema: 3, exported: new Date().toString(), ...Object.fromEntries(PARTS.map(k => [k, S[k]])) };
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 1)], { type: "application/json" }));
   a.download = "rusting-progressi.json";
   document.body.append(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 }
-// Accetta solo file esportati da questa app, scartando chiavi e valori che non riconosce.
+// Accetta solo file esportati da questa app (vedi Logic.validProgress).
 function validProgress(j) {
-  if (!j || typeof j != "object" || j.app !== "rusting") throw new Error("Il file non è un'esportazione di questa app.");
-  if (j.schema !== 1 && j.schema !== 2) throw new Error("Versione del file non supportata.");
-  const keys = new Set(items().map(x => x.key)), out = { code: {}, done: {}, step: {}, quiz: {}, rev: {} };
-  const qids = new Set(allQuestions().map(q => q.qid)), day = /^\d{4}-\d{2}-\d{2}$/;
-  for (const [k, v] of Object.entries(j.quiz || {})) if (qids.has(k) && Number.isInteger(v) && v >= 0 && v < 4) out.quiz[k] = v;
-  for (const [k, v] of Object.entries(j.rev || {})) if (qids.has(k) && v && Number.isInteger(v.b) && v.b >= 0 && v.b < INTERVALS.length && day.test(v.due)) out.rev[k] = { b: v.b, due: v.due };
-  for (const [k, v] of Object.entries(j.code || {})) if (keys.has(k) && typeof v == "string" && v.length < 200000) out.code[k] = v;
-  for (const [k, v] of Object.entries(j.done || {})) if (keys.has(k) && v === 1) out.done[k] = 1;
-  for (const [k, v] of Object.entries(j.step || {})) { const p = PROJECTS.find(p => p.id == k); if (p && Number.isInteger(v) && v >= 0 && v < p.steps.length) out.step[k] = v; }
-  return out;
+  const qs = allQuestions();
+  return Logic.validProgress(j, {
+    keys: new Set(items().map(x => x.key)),
+    options: new Map(qs.map(q => [q.qid, qOptions(q).length])),
+    steps: new Map(PROJECTS.map(p => [p.id, p.steps.length])),
+  });
 }
 async function importProgress(file) {
   if (!file) return;
   try {
     const next = validProgress(JSON.parse(await file.text()));
-    S = next; save();
-    navMsg = `Importati ${Object.keys(next.done).length} esercizi completati e ${Object.keys(next.code).length} codici salvati.`;
+    const mine = Object.keys(S.done).length + Object.keys(S.code).length + Object.keys(S.quiz).length;
+    if (mine && !confirm("L'importazione sostituisce i progressi salvati in questo browser. Se vuoi tenerli, annulla ed esportali prima. Continuare?")) return;
+    S = next; revList = null; save();
+    const old = Object.keys(next.done).filter(legacy).length;
+    navMsg = `Importati ${Object.keys(next.done).length} esercizi completati e ${Object.keys(next.code).length} codici salvati.` + (old ? ` ${old} vengono da una versione precedente e vanno riverificati.` : "");
   } catch (e) { navMsg = "Importazione non riuscita: " + (e instanceof SyntaxError ? "il file non è un JSON valido." : e.message); }
   render();
   navMsg = "";
@@ -526,21 +542,20 @@ function bindSim(ids) {
 }
 
 /* ---------- domande "Prevedi" e ripasso ---------- */
-const INTERVALS = [1, 2, 4, 8, 16, 32];
 const lessonTitle = id => (LESSONS.find(l => l.id == id) || {}).title || id;
 function allQuestions() { return Object.entries(QUIZ).flatMap(([lid, qs]) => qs.map((q, i) => ({ ...q, lid, qid: lid + "-" + (i + 1) }))); }
 const qOptions = q => q.kind == "compila" ? ["Compila", "Non compila"] : q.options;
 const qAnswer = q => q.kind == "compila" ? (q.compiles ? 0 : 1) : q.answer;
+// Ordine di visualizzazione delle opzioni: le domande di output vengono mescolate a ogni
+// tentativo (seme stabile, così un ricaricamento non cambia l'ordine); Compila/Non compila no.
+const qOrder = (q, seed) => q.kind == "output" ? Logic.order(q.options.length, q.qid + ":" + seed) : qOptions(q).map((o, i) => i);
 function dueQuestions() { const t = today(); return allQuestions().filter(q => S.rev[q.qid] && S.rev[q.qid].due <= t).sort((a, b) => S.rev[a.qid].due.localeCompare(S.rev[b.qid].due)); }
-// Ripetizione dilazionata: risposta giusta, intervallo più lungo; risposta sbagliata, si riparte da domani.
-function schedule(qid, correct) {
-  const b = correct ? Math.min((S.rev[qid] ? S.rev[qid].b : 0) + 1, INTERVALS.length - 1) : 0;
-  S.rev[qid] = { b, due: addDays(INTERVALS[b]) };
-}
+// Ripetizione dilazionata (vedi Logic.review): mode è "first", "due" o "early".
+function schedule(qid, correct, mode) { S.rev[qid] = Logic.review(S.rev[qid], correct, today(), mode); }
 function quizCardHTML(q, chosen, opts = {}) {
-  const ans = qAnswer(q), done = chosen !== undefined && chosen !== null;
-  const btns = qOptions(q).map((o, i) => {
-    const cls = done ? (i == ans ? "right" : i == chosen ? "wrong" : "") : "";
+  const ans = qAnswer(q), done = chosen !== undefined && chosen !== null, opt = qOptions(q);
+  const btns = qOrder(q, opts.seed ?? 0).map(i => {
+    const o = opt[i], cls = done ? (i == ans ? "right" : i == chosen ? "wrong" : "") : "";
     const body = q.kind == "output" ? `<pre>${esc(o)}</pre>` : esc(o);
     return `<button class="qo ${cls}" data-o="${i}" ${done ? "disabled" : ""} aria-pressed="${i === chosen}">${body}</button>`;
   }).join("");
@@ -556,8 +571,8 @@ function quizHTML(l) {
   const qs = allQuestions().filter(q => q.lid == l.id);
   if (!qs.length) return "";
   return `<section class="quiz" aria-labelledby="qz-h"><h2 id="qz-h">Prevedi</h2>
-   <p class="simcap">Prima di scrivere codice, metti alla prova il tuo modello mentale. Le domande torneranno nel ripasso nei prossimi giorni.</p>
-   <div class="qgrid" id="qgrid">${qs.map(q => quizCardHTML(q, S.quiz[q.qid], { retry: true })).join("")}</div></section>`;
+   <p class="simcap">Prima di scrivere codice, metti alla prova il tuo modello mentale. La prima risposta fissa il ripasso a domani; i nuovi tentativi qui sono solo pratica e non cambiano il calendario.</p>
+   <div class="qgrid" id="qgrid">${qs.map(q => quizCardHTML(q, S.quiz[q.qid], { retry: true, seed: S.qt[q.qid] || 0 })).join("")}</div></section>`;
 }
 function bindQuiz(l) {
   const grid = $("#qgrid"); if (!grid) return;
@@ -568,28 +583,28 @@ function bindQuiz(l) {
     if (o && !o.disabled) {
       const i = +o.dataset.o;
       S.quiz[q.qid] = i;
-      if (!S.rev[q.qid]) schedule(q.qid, i == qAnswer(q));
+      if (!S.rev[q.qid]) schedule(q.qid, i == qAnswer(q), "first");
       save(); renderNav(route());
-    } else if (rt) { delete S.quiz[q.qid]; save(); }
+    } else if (rt) { delete S.quiz[q.qid]; S.qt[q.qid] = (S.qt[q.qid] || 0) + 1; save(); }
     else return;
-    card.outerHTML = quizCardHTML(q, S.quiz[q.qid], { retry: true });
+    card.outerHTML = quizCardHTML(q, S.quiz[q.qid], { retry: true, seed: S.qt[q.qid] || 0 });
     const nc = grid.querySelector(`[data-q="${q.qid}"]`);
     (nc.querySelector(".qretry") || nc.querySelector(".qo")).focus();
   };
 }
-let revList = null, revPos = 0, revChosen = null;
+let revList = null, revPos = 0, revChosen = null, revMode = "due";
 function ripassoView() {
-  if (!revList) { revList = dueQuestions().map(q => q.qid); revPos = 0; revChosen = null; }
+  if (!revList) { revList = dueQuestions().map(q => q.qid); revPos = 0; revChosen = null; revMode = "due"; }
   const tracked = Object.keys(S.rev).length, qs = allQuestions();
   let body;
   if (revPos < revList.length) {
     const q = qs.find(x => x.qid == revList[revPos]);
-    body = `<p class="crumb">Domanda ${revPos + 1} di ${revList.length}</p>${quizCardHTML(q, revChosen, { lesson: true })}
+    body = `<p class="crumb">Domanda ${revPos + 1} di ${revList.length}${revMode == "early" ? " · in anticipo: una risposta giusta non sposta il calendario" : ""}</p>${quizCardHTML(q, revChosen, { lesson: true, seed: today() + ":r" })}
       ${revChosen !== null ? `<p><button class="pri" id="revnext">${revPos + 1 < revList.length ? "Prossima domanda" : "Fine del ripasso"}</button></p>` : ""}`;
   } else {
     const next = Object.values(S.rev).map(r => r.due).sort()[0];
     const sure = Object.values(S.rev).filter(r => r.b >= 3).length;
-    body = revList.length ? `<div class="win"><strong>Ripasso finito.</strong> Le domande sbagliate torneranno domani, quelle giuste tra qualche giorno.</div>` : "";
+    body = revList.length ? `<div class="win"><strong>Ripasso finito.</strong> ${revMode == "early" ? "Era un ripasso in anticipo: le risposte giuste non hanno cambiato il calendario, quelle sbagliate torneranno domani." : "Le domande sbagliate torneranno domani, quelle giuste tra qualche giorno."}</div>` : "";
     body += tracked
       ? `<p class="lead">${dueQuestions().length ? "" : "Niente da ripassare oggi."} Stai seguendo ${tracked == 1 ? "una domanda" : tracked + " domande"}${sure ? `, di cui ${sure} ormai consolidate` : ""}.${next ? ` Il prossimo ripasso è ${next <= today() ? "oggi" : fmtDay(next)}.` : ""}</p>
          <p><button id="early">Ripassa in anticipo</button></p>`
@@ -602,12 +617,12 @@ function ripassoView() {
     const o = e.target.closest(".qo");
     if (o && !o.disabled) {
       const q = qs.find(x => x.qid == revList[revPos]);
-      revChosen = +o.dataset.o; schedule(q.qid, revChosen == qAnswer(q)); save();
+      revChosen = +o.dataset.o; schedule(q.qid, revChosen == qAnswer(q), revMode); save();
       renderNav(route()); ripassoView(); const nb = $("#revnext"); if (nb) nb.focus();
     } else if (e.target.id == "revnext") { revPos++; revChosen = null; ripassoView(); const f = $("#rev .qo"); if (f) f.focus(); }
     else if (e.target.id == "early") {
       revList = Object.entries(S.rev).sort((a, b) => a[1].due.localeCompare(b[1].due)).slice(0, 5).map(x => x[0]);
-      revPos = 0; revChosen = null; ripassoView();
+      revPos = 0; revChosen = null; revMode = "early"; ripassoView();
     }
   };
 }
@@ -655,7 +670,7 @@ function projectView(id) {
    <h1>${esc(p.title)}</h1>
    <div class="hero"><div><p class="lead">${esc(p.intro)}</p><p class="uses">Userai: ${esc(p.uses)}</p></div>
     <div>${term(shown == last ? "Il risultato finale" : "Un risultato del progetto", shown.out)}</div></div>
-   <div class="steps" role="tablist">${p.steps.map((s, k) => `<button role="tab" aria-selected="${k == si}" data-step="${k}" class="${k == si ? "on" : ""} ${S.done[id + "-" + (k + 1)] ? "done" : ""}"><b>Passo ${k + 1}${S.done[id + "-" + (k + 1)] ? " · fatto" : ""}</b>${esc(s.title)}</button>`).join("")}</div>
+   <div class="steps" role="tablist">${p.steps.map((s, k) => `<button role="tab" aria-selected="${k == si}" data-step="${k}" class="${k == si ? "on" : ""} ${verified(id + "-" + (k + 1)) ? "done" : ""}"><b>Passo ${k + 1}${verified(id + "-" + (k + 1)) ? " · fatto" : legacy(id + "-" + (k + 1)) ? " · da riverificare" : ""}</b>${esc(s.title)}</button>`).join("")}</div>
    <h2>${esc(st.title)}</h2>
    ${st.example ? `<div class="two"><div class="theory">${st.theory}</div>${codeBox(st.exampleTitle || "Esempio", st.example)}</div>` : `<div class="theory">${st.theory}</div>`}
    ${exerciseHTML(st, key)}`;
@@ -675,8 +690,8 @@ function bindExercise(it, key, next) {
     pl.href = play(v);
   };
   const store = () => { if (ta.value === it.starter) delete S.code[key]; else S.code[key] = ta.value; save(); };
-  const insert = t => { if (!document.execCommand || !document.execCommand("insertText", false, t)) ta.setRangeText(t, ta.selectionStart, ta.selectionEnd, "end"); paint(); store(); };
-  ta.addEventListener("input", () => { paint(); store(); });
+  const insert = t => { if (!document.execCommand || !document.execCommand("insertText", false, t)) { ta.setRangeText(t, ta.selectionStart, ta.selectionEnd, "end"); paint(); store(); invalidate("Il codice è cambiato dopo l'ultima verifica: premi di nuovo Verifica."); } };
+  ta.addEventListener("input", () => { paint(); store(); invalidate("Il codice è cambiato dopo l'ultima verifica: premi di nuovo Verifica."); });
   ta.addEventListener("keydown", e => {
     if (e.key == "Escape") { escMode = true; return; }
     if (e.key == "Tab" && !escMode && !e.shiftKey) { e.preventDefault(); insert("    "); return; }
@@ -701,8 +716,27 @@ function bindExercise(it, key, next) {
   };
   hb.onclick = () => { if (shown < hints.length) { shown++; drawHints(); } };
   drawHints();
+  // Stato del codice visibile rispetto all'ultima verifica superata.
+  const statusHTML = () => {
+    if (state.note) return `<p class="vstat warn">${esc(state.note)}</p>`;
+    if (verified(key)) return S.ok[key].h == Logic.hash(ta.value)
+      ? `<p class="vstat ok">✓ Questo codice ha superato la verifica.</p>`
+      : `<p class="vstat">Hai già superato questo esercizio, ma il codice qui sotto è cambiato da allora e non è verificato.</p>`;
+    if (legacy(key)) return `<p class="vstat warn">${OLD}: la versione precedente controllava solo la struttura del codice, senza compilarlo.</p>`;
+    return "";
+  };
+  // Ogni modifica del codice annulla la verifica in corso e l'esito mostrato.
+  const invalidate = why => {
+    const wasRunning = !!running;
+    if (running) { running.abort(); running = null; }
+    vb.disabled = false;
+    if (wasRunning) state = { phase: "idle", note: "Hai modificato il codice durante la verifica: premi di nuovo Verifica." };
+    else if (state.phase == "done") state = { phase: "idle", note: why };
+    else return;
+    draw();
+  };
   const draw = () => {
-    panel.innerHTML = (it.tests ? panelTestsHTML : panelHTML)(it, state, next);
+    panel.innerHTML = (state.phase == "idle" ? statusHTML() : "") + (it.tests ? panelTestsHTML : panelHTML)(it, state, next);
     const nb = $("#next"); if (nb) nb.onclick = next.fn;
     const rb = $("#retry"); if (rb) rb.onclick = verify;
   };
@@ -712,22 +746,24 @@ function bindExercise(it, key, next) {
     state = { phase: "running" }; vb.disabled = true; draw();
     if (innerWidth < 1150) panel.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion:reduce)").matches ? "auto" : "smooth", block: "start" });
     const run = it.tests ? await runOnPlayground(code + "\n\n" + it.tests, ctl.signal, true) : await runOnPlayground(code, ctl.signal);
-    if (ctl.signal.aborted || !panel.isConnected) return;
+    // L'esito vale solo se la richiesta è ancora quella attiva e il codice non è cambiato.
+    if (ctl.signal.aborted || running !== ctl || !panel.isConnected) return;
     running = null; vb.disabled = false;
+    if (ta.value !== code) { state = { phase: "idle", note: "Hai modificato il codice durante la verifica: premi di nuovo Verifica." }; draw(); return; }
     const v = it.tests ? Verify.verdictTests(it, run, code) : Verify.verdict(it, it.out, code, run);
     state = { phase: "done", v, run };
-    if (v.done) { S.done[key] = 1; save(); renderNav(route()); }
+    if (v.done) { S.done[key] = 1; S.ok[key] = { v: Verify.VERSION, h: Logic.hash(code) }; save(); renderNav(route()); }
     draw();
   }
   vb.onclick = verify;
   $("#sol").onclick = e => {
     const b = e.currentTarget;
-    if (b.dataset.armed) { ta.value = it.solution; paint(); store(); b.textContent = "Mostra soluzione"; delete b.dataset.armed; ta.focus(); }
+    if (b.dataset.armed) { ta.value = it.solution; paint(); store(); invalidate("Hai sostituito il codice con la soluzione: premi Verifica per controllarla."); b.textContent = "Mostra soluzione"; delete b.dataset.armed; ta.focus(); }
     else { b.dataset.armed = 1; b.textContent = "Sicuro? Sostituisce il tuo codice"; setTimeout(() => { if (b.isConnected) { b.textContent = "Mostra soluzione"; delete b.dataset.armed; } }, 4000); }
   };
   $("#reset").onclick = e => {
     const b = e.currentTarget;
-    if (b.dataset.armed) { ta.value = it.starter; paint(); store(); state = { phase: "idle" }; draw(); b.textContent = "Ricomincia"; delete b.dataset.armed; }
+    if (b.dataset.armed) { ta.value = it.starter; paint(); store(); invalidate(""); state = { phase: "idle" }; draw(); b.textContent = "Ricomincia"; delete b.dataset.armed; }
     else { b.dataset.armed = 1; b.textContent = "Sicuro? Torna al codice iniziale"; setTimeout(() => { if (b.isConnected) { b.textContent = "Ricomincia"; delete b.dataset.armed; } }, 4000); }
   };
   document.querySelectorAll("[data-copy]").forEach(b => b.onclick = async () => {
@@ -740,6 +776,7 @@ function bindExercise(it, key, next) {
 
 /* ---------- avvio ---------- */
 function render() {
+  if (running) { running.abort(); running = null; }
   const r = route();
   renderNav(r);
   if (r.kind != "r") revList = null;

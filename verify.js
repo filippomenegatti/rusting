@@ -3,6 +3,9 @@
 // atteso e gli obiettivi didattici (le regex in content.js) sono rispettati.
 const Verify = (() => {
   const EDITION = "2024";
+  // Versione del verificatore: 1 era il controllo con sole regex, 2 compila ed esegue.
+  // Un completamento vale come verificato solo se registrato con la versione attuale.
+  const VERSION = 2;
 
   // Toglie i commenti // e /* */ lasciando intatte le stringhe.
   const strip = c => c.replace(/"(?:\\.|[^"\\])*"|\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, m => m[0] == '"' ? m : "");
@@ -73,7 +76,7 @@ const Verify = (() => {
     return { ...base, kind: done ? "ok" : testsOk ? "goals" : "tests", tests: t.results, done };
   }
 
-  return { EDITION, strip, norm, cleanErr, goals, fromPlayground, verdict, parseTests, verdictTests };
+  return { EDITION, VERSION, strip, norm, cleanErr, goals, fromPlayground, verdict, parseTests, verdictTests };
 })();
 
 if (typeof module !== "undefined") module.exports = Verify;

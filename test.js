@@ -92,6 +92,54 @@ const byPractice = Object.fromEntries(PRACTICE.map(p => ["pratica-" + p.id, p]))
   const c = V.cleanErr(raw);
   if (/warning/.test(c) || !/E0425/.test(c) || !/could not compile/.test(c)) fail("cleanErr: risultato inatteso:\n" + c);
 }
+// Logic: funzioni pure dell'app, con date fittizie.
+{
+  const L = require("./logic.js");
+  const eq = (name, a, b) => { if (JSON.stringify(a) !== JSON.stringify(b)) fail("logic:", name, "atteso", JSON.stringify(b), "ottenuto", JSON.stringify(a)); };
+  // date: fine mese, anno bisestile, ora legale europea (29 marzo e 25 ottobre 2026)
+  eq("addDays fine mese", L.addDays("2026-01-31", 1), "2026-02-01");
+  eq("addDays bisestile", L.addDays("2028-02-28", 1), "2028-02-29");
+  eq("addDays ora legale", [L.addDays("2026-03-28", 1), L.addDays("2026-10-24", 1)], ["2026-03-29", "2026-10-25"]);
+  eq("isDay", [L.isDay("2026-02-29"), L.isDay("2026-13-01"), L.isDay("2028-02-29"), L.isDay("ieri")], [false, false, true, false]);
+  // calendario del ripasso
+  const T = "2026-12-12";
+  eq("prima risposta giusta: domani", L.review(undefined, true, T, "first"), { b: 0, due: "2026-12-13" });
+  eq("prima risposta sbagliata: domani", L.review(undefined, false, T, "first"), { b: 0, due: "2026-12-13" });
+  eq("ripasso dovuto giusto: scatola successiva", L.review({ b: 0, due: T }, true, T, "due"), { b: 1, due: "2026-12-14" });
+  eq("ripasso dovuto sbagliato: domani", L.review({ b: 4, due: T }, false, T, "due"), { b: 0, due: "2026-12-13" });
+  eq("limite a 32 giorni", L.review({ b: 5, due: T }, true, T, "due"), { b: 5, due: "2027-01-13" });
+  const prev = { b: 1, due: "2026-12-14" };
+  let r = prev;
+  for (let k = 0; k < 6; k++) r = L.review(r, true, T, "early");
+  eq("ripasso anticipato ripetuto non promuove", r, prev);
+  eq("ripasso anticipato sbagliato: domani", L.review(prev, false, T, "early"), { b: 0, due: "2026-12-13" });
+  let walk = L.review(undefined, true, T, "first"), days = [];
+  for (let k = 0; k < 7; k++) { days.push(walk.due); walk = L.review(walk, true, walk.due, "due"); }
+  eq("intervalli 1, 2, 4, 8, 16, 32, 32", days, ["2026-12-13", "2026-12-15", "2026-12-19", "2026-12-27", "2027-01-12", "2027-02-13", "2027-03-17"]);
+  // ordine delle opzioni: permutazione stabile, e la risposta giusta non è sempre la prima
+  const p1 = L.order(3, "tipi-1:0");
+  eq("order è una permutazione", [...p1].sort(), [0, 1, 2]);
+  eq("order è stabile", L.order(3, "tipi-1:0"), p1);
+  const outQs = Object.entries(QUIZ).flatMap(([lid, qs]) => qs.map((q, i) => ({ ...q, qid: lid + "-" + (i + 1) }))).filter(q => q.kind == "output");
+  for (const seed of [0, 1, 2]) {
+    const first = outQs.filter(q => L.order(q.options.length, q.qid + ":" + seed)[0] === q.answer).length;
+    if (first === outQs.length) fail("logic: con il seme", seed, "la risposta giusta è sempre la prima opzione");
+  }
+  for (const q of outQs) if (new Set(Array.from({ length: 6 }, (_, k) => L.order(q.options.length, q.qid + ":" + k)[0])).size < 2) fail("logic:", q.qid, "ha sempre la stessa prima opzione in 6 tentativi");
+  // validazione dei progressi importati
+  const ctx = { keys: new Set(["ciao", "variabili"]), options: new Map([["ciao-1", 2], ["tipi-1", 3]]), steps: new Map([["ascii", 4]]) };
+  const v1 = L.validProgress({ app: "rusting", schema: 1, code: { ciao: "fn main() {}", ignoto: "x" }, done: { ciao: 1, variabili: true }, step: { ascii: 9 } }, ctx);
+  eq("schema 1: tiene codice e traguardi, senza verifica", [v1.code, v1.done, v1.ok, v1.step], [{ ciao: "fn main() {}" }, { ciao: 1 }, {}, {}]);
+  const v2 = L.validProgress({ app: "rusting", schema: 2, done: { ciao: 1 }, ok: { ciao: { v: 2, h: "0123abcd" } }, quiz: { "ciao-1": 2, "tipi-1": 2 }, rev: { "ciao-1": { b: 1, due: "2026-02-30" }, "tipi-1": { b: 2, due: "2026-12-20" } } }, ctx);
+  eq("schema 2: niente ok, indici e date validati", [v2.ok, v2.quiz, v2.rev], [{}, { "tipi-1": 2 }, { "tipi-1": { b: 2, due: "2026-12-20" } }]);
+  const v3 = L.validProgress({ app: "rusting", schema: 3, done: { ciao: 1 }, ok: { ciao: { v: 2, h: "0123abcd" }, variabili: { v: 2, h: "0123abcd" } }, qt: { "tipi-1": 3, "ciao-1": -1 } }, ctx);
+  eq("schema 3: ok solo per i traguardi presenti", [v3.ok, v3.qt], [{ ciao: { v: 2, h: "0123abcd" } }, { "tipi-1": 3 }]);
+  for (const bad of [null, { app: "altro", schema: 1 }, { app: "rusting", schema: 9 }]) {
+    let threw = false; try { L.validProgress(bad, ctx); } catch (e) { threw = true; }
+    if (!threw) fail("logic: validProgress accetta un file non valido:", JSON.stringify(bad));
+  }
+  eq("hash stabile e diverso", [L.hash("abc") === L.hash("abc"), L.hash("abc") === L.hash("abd"), /^[0-9a-f]{8}$/.test(L.hash(""))], [true, false, true]);
+}
 const seen = new Set();
 for (const f of FIXTURES) {
   const it = byKey[f.key] || byPractice[f.key];

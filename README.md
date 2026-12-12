@@ -9,6 +9,12 @@ Una web app per imparare Rust in italiano, scrivendo codice.
 - **3 progetti guidati da 4 passi ciascuno**: un disegno ASCII, uno scontrino della spesa, un analizzatore di testo con istogramma.
 - **Domande «Prevedi»** in ogni lezione (28 in tutto): prima di scrivere codice, indovini se un frammento compila o cosa stampa, e leggi perché.
 - **8 esercizi di allenamento** senza codice guidato: scrivi la funzione da zero e una serie di test la controlla su input diversi e casi limite. Uno degli esercizi è un programma da correggere, con errori di compilazione e un bug di logica.
+- **3 progetti di Rust applicato**, pensati per chi viene da Python e dall'analisi dati:
+  - *Analizzatore CSV*: righe incomplete, valori mancanti con `Option`, errori con `Result`, aggregazione per regione con `BTreeMap`;
+  - *Lettore JSON*: un enum ricorsivo, un parser scritto da zero e la conversione verso una struct con errori tipizzati;
+  - *Riga di comando per i log*: argomenti con gli slice pattern, comandi, funzioni testabili e un test scritto da te.
+
+  Ogni progetto finisce con l'equivalente «in un progetto vero» (Cargo, `csv`, `serde`, `std::env::args`, `std::fs`).
 - **Ripasso a intervalli crescenti**: le domande a cui hai risposto tornano dopo 1, 2, 4, 8, 16 e 32 giorni; una risposta sbagliata riporta la domanda a domani.
 - **Indizi graduali** in ogni esercizio, uno alla volta, prima di arrivare alla soluzione completa.
 
@@ -20,7 +26,7 @@ Il pulsante **Verifica** invia il codice al [Rust Playground](https://play.rust-
 2. l'**output** coincide con quello atteso (a meno degli spazi a fine riga);
 3. rispetta gli **obiettivi didattici** dell'esercizio, per esempio "usa la variabile `nome`" o "usa `map` e `collect`".
 
-Negli esercizi di allenamento il codice viene compilato insieme ai test (come con `cargo test`): l'esercizio è superato quando passano tutti. Per ogni test fallito l'app mostra il messaggio dell'asserzione, dove `left` è il valore del tuo codice e `right` quello atteso.
+Negli esercizi di allenamento e in alcuni passi dei progetti applicati il codice viene compilato insieme ai test (come con `cargo test`): l'esercizio è superato quando passano tutti. Per ogni test fallito l'app mostra il messaggio dell'asserzione, dove `left` è il valore del tuo codice e `right` quello atteso.
 
 Gli errori del compilatore vengono mostrati come li restituisce `rustc`, senza i warning, così l'errore vero è il primo che leggi. Se l'output è sbagliato, l'app mette a confronto il tuo output e quello atteso.
 
@@ -41,12 +47,19 @@ I progressi (codice scritto, esercizi completati, passo raggiunto nei progetti, 
 | `sim.js` | Scenari del simulatore di memoria |
 | `quiz.js` | Domande «Prevedi» di ogni lezione: compila o no, quale output |
 | `practice.js` | Esercizi di allenamento: consegna, indizi, soluzione e test |
+| `applied.js` | Progetti di Rust applicato (CSV, JSON, riga di comando), con passi verificati dall'output o dai test |
 | `index.src.html` | Interfaccia (HTML, CSS, JS) con il segnaposto `/*DATA*/` |
-| `build.js` | Genera `index.html` inserendo `verify.js`, `sim.js`, `content.js`, `quiz.js`, `practice.js` e `outs.json` |
+| `build.js` | Genera `index.html` inserendo `verify.js`, `sim.js`, `content.js`, `quiz.js`, `practice.js`, `applied.js` e `outs.json` |
 | `test.js` | Compila con `rustc` soluzioni, codici iniziali e casi di prova, e controlla gli esiti della verifica |
 | `fixtures.js` | Casi di prova: soluzioni sbagliate da rifiutare e alternative valide da accettare |
 | `outs.json` | Output atteso di ogni esercizio, generato dalle soluzioni di riferimento |
 | `index.html` | Pagina pubblicata su GitHub Pages (generata, non modificarla a mano) |
+
+## Limiti
+
+- Il Playground non legge file, non ha un terminale e non accede alla rete: nei progetti applicati i dati sono costanti nel codice e gli argomenti sono passati a una funzione. Il codice «in un progetto vero» mostra come collegarli a file e argomenti reali.
+- Gli esercizi usano solo la libreria standard, perché `test.js` li verifica con `rustc` senza scaricare crate. I crate `csv` e `serde` compaiono solo negli esempi.
+- Niente benchmark Python/Rust: tempi misurati su un server condiviso come il Playground non sarebbero riproducibili.
 
 ## Sviluppo
 
@@ -63,7 +76,7 @@ node build.js --check       # controlla che index.html sia aggiornato
 
 - ogni soluzione di riferimento compili, stampi l'output atteso e superi la verifica;
 - nessun codice iniziale superi già la verifica;
-- ogni soluzione di allenamento superi i suoi test e nessun codice iniziale li superi;
+- ogni soluzione di allenamento o di un passo con test superi i test, e nessun codice iniziale li superi;
 - ogni domanda «Prevedi» abbia la risposta giusta: il codice viene compilato ed eseguito con `rustc`;
 - ogni caso in `fixtures.js` venga accettato o rifiutato come previsto;
 - gli scenari del simulatore siano coerenti (righe evidenziate valide, frecce verso elementi presenti).

@@ -7,6 +7,8 @@ const { LESSONS, PROJECTS } = require("./content.js");
 const V = require("./verify.js");
 const FIXTURES = require("./fixtures.js");
 
+const APPLIED = require("./applied.js");
+PROJECTS.push(...APPLIED);
 const QUIZ = require("./quiz.js");
 const PRACTICE = require("./practice.js");
 const WRITE = process.argv.includes("--write-outs");
@@ -34,7 +36,18 @@ function run(code, tests = false) {
 }
 
 const outs = {};
+// Passi verificati con i test: la soluzione li supera tutti, il codice iniziale no.
+const testsRun = (it, code) => V.verdictTests(it, run(code + "\n\n" + it.tests, true), code);
+function checkTests(key, it) {
+  const hints = it.hints || [];
+  if (hints.length < 2) fail(key, "servono almeno due indizi graduali");
+  const vs = testsRun(it, it.solution);
+  if (!vs.done) fail(key, "la soluzione non supera i test:", vs.kind, (vs.tests || []).filter(t => !t.ok).map(t => t.name + ": " + t.msg), (it.checks || []).filter((c, i) => !vs.goals[i]).map(c => c[1]));
+  if (vs.tests && vs.tests.length != vs.expected) fail(key, "eseguiti", vs.tests.length, "test su", vs.expected);
+  if (testsRun(it, it.starter).done) fail(key, "il codice iniziale supera già i test");
+}
 for (const it of items) {
+  if (it.tests) { checkTests(it.key, it); continue; }
   const sol = run(it.solution);
   if (sol.status !== "ok") { fail(it.key, "la soluzione non compila o va in errore:\n" + (sol.stderr || "")); continue; }
   outs[it.key] = V.norm(sol.stdout);
@@ -65,15 +78,11 @@ for (const [lid, qs] of Object.entries(QUIZ)) {
 }
 
 // Allenamento: la soluzione passa tutti i test, il codice iniziale no.
-const practiceRun = (p, code) => V.verdictTests(p, run(code + "\n\n" + p.tests, true));
+const practiceRun = testsRun;
 for (const p of PRACTICE) {
   const key = "pratica-" + p.id;
   for (const u of p.uses) if (!LESSONS.some(l => l.id == u)) fail(key, "rimanda a una lezione inesistente:", u);
-  if (!p.hints || p.hints.length < 2) fail(key, "servono almeno due indizi graduali");
-  const vs = practiceRun(p, p.solution);
-  if (!vs.done) fail(key, "la soluzione non supera i test:", vs.kind, (vs.tests || []).filter(t => !t.ok).map(t => t.name + ": " + t.msg));
-  if (vs.tests && vs.tests.length != vs.expected) fail(key, "eseguiti", vs.tests.length, "test su", vs.expected);
-  if (practiceRun(p, p.starter).done) fail(key, "il codice iniziale supera già i test");
+  checkTests(key, p);
 }
 const byPractice = Object.fromEntries(PRACTICE.map(p => ["pratica-" + p.id, p]));
 
@@ -87,7 +96,7 @@ const seen = new Set();
 for (const f of FIXTURES) {
   const it = byKey[f.key] || byPractice[f.key];
   if (!it) { fail("caso di prova con chiave sconosciuta:", f.key); continue; }
-  const v = it.tests ? practiceRun(it, f.code) : V.verdict(it, it.out || outs[f.key], f.code, run(f.code));
+  const v = it.tests ? testsRun(it, f.code) : V.verdict(it, it.out || outs[f.key], f.code, run(f.code));
   seen.add(v.kind);
   if (v.done !== f.pass) fail(f.key, `caso "${f.why}": atteso ${f.pass ? "accettato" : "rifiutato"}, ottenuto ${v.kind}`);
 }
@@ -111,5 +120,5 @@ if (WRITE) {
 }
 fs.rmSync(tmp, { recursive: true, force: true });
 const nq = Object.values(QUIZ).reduce((a, q) => a + q.length, 0);
-console.log(failures ? `${failures} errori` : `OK: ${items.length} esercizi guidati, ${PRACTICE.length} di allenamento, ${nq} domande e ${FIXTURES.length} casi di prova`);
+console.log(failures ? `${failures} errori` : `OK: ${items.length - APPLIED.reduce((a, p) => a + p.steps.length, 0)} esercizi guidati, ${APPLIED.reduce((a, p) => a + p.steps.length, 0)} passi applicati, ${PRACTICE.length} di allenamento, ${nq} domande e ${FIXTURES.length} casi di prova`);
 process.exitCode = failures ? 1 : 0;

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Rust, scrivendo</title>
-<meta name="claude:search" content="Corso interattivo di Rust in italiano: sedici lezioni sulle basi, con un simulatore visivo di stack e heap, e tre progetti guidati in cui scrivi il codice in un editor con evidenziazione; domande per prevedere se il codice compila e cosa stampa, esercizi di allenamento verificati con test, ripasso a intervalli crescenti; lo compili ed esegui sul Rust Playground con il pulsante Verifica e confronti l'output con quello atteso. Banda color ruggine con un granchio, editor scuro e pannello di verifica. Simile a un tutorial interattivo o a un playground di programmazione.">
+<meta name="claude:search" content="Corso interattivo di Rust in italiano: sedici lezioni sulle basi, con un simulatore visivo di stack e heap, e tre progetti guidati in cui scrivi il codice in un editor con evidenziazione; domande per prevedere se il codice compila e cosa stampa, esercizi di allenamento verificati con test, progetti applicati su CSV, JSON e un programma a riga di comando, ripasso a intervalli crescenti; lo compili ed esegui sul Rust Playground con il pulsante Verifica e confronti l'output con quello atteso. Banda color ruggine con un granchio, editor scuro e pannello di verifica. Simile a un tutorial interattivo o a un playground di programmazione.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Alfa+Slab+One&family=Fira+Sans:ital,wght@0,400;0,500;0,600;1,400&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
 <style>
@@ -217,9 +217,9 @@ details.tests pre{margin-top:8px}
   </svg>
   <div class="t">
    <h1>Rust, scrivendo</h1>
-   <p>Sedici lezioni sulle basi, tre progetti guidati e otto esercizi di allenamento. Prevedi, scrivi il codice, verificalo sul compilatore vero e ripassa.</p>
+   <p>Sedici lezioni sulle basi, tre progetti guidati, otto esercizi di allenamento e tre progetti di Rust applicato: CSV, JSON e riga di comando. Prevedi, scrivi il codice, verificalo sul compilatore vero e ripassa.</p>
   </div>
-  <div class="prog"><span id="progtxt">0 di 36 esercizi completati</span><div class="bar"><i id="progbar" style="width:0"></i></div></div>
+  <div class="prog"><span id="progtxt">0 di 48 esercizi completati</span><div class="bar"><i id="progbar" style="width:0"></i></div></div>
  </div>
 </header>
 <button id="navbtn" aria-expanded="false" aria-controls="nav">Indice del corso</button>
@@ -241,7 +241,9 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;"
 const play = c => "https://play.rust-lang.org/?version=stable&mode=debug&edition=" + Verify.EDITION + "&code=" + encodeURIComponent(c);
 const term = (label, text, cls = "") => `<pre class="term ${cls}" data-l="${esc(label)}">${esc(text === "" ? "(nessun output)" : text)}</pre>`;
 
-PROJECTS.forEach(p => p.steps.forEach((s, i) => { if (!s.out) s.out = OUTS[p.id + "-" + (i + 1)]; }));
+for (const p of APPLIED) { p.applied = true; PROJECTS.push(p); }
+const GUIDED = PROJECTS.filter(p => !p.applied);
+PROJECTS.forEach(p => p.steps.forEach((s, i) => { if (!s.out && !s.tests) s.out = OUTS[p.id + "-" + (i + 1)]; }));
 const TOTAL = LESSONS.length + PROJECTS.reduce((a, p) => a + p.steps.length, 0) + PRACTICE.length;
 const pad = n => String(n).padStart(2, "0");
 const ymd = d => d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
@@ -289,8 +291,10 @@ async function runOnPlayground(code, signal, tests = false) {
 /* ---------- routing ---------- */
 function items() {
   const a = LESSONS.map((l, i) => ({ kind: "l", id: l.id, key: l.id, i }));
-  PROJECTS.forEach((p, pi) => p.steps.forEach((s, si) => a.push({ kind: "p", id: p.id, key: p.id + "-" + (si + 1), pi, si })));
+  const proj = p => p.steps.forEach((s, si) => a.push({ kind: "p", id: p.id, key: p.id + "-" + (si + 1), si }));
+  GUIDED.forEach(proj);
   PRACTICE.forEach(p => a.push({ kind: "a", id: p.id, key: "pratica-" + p.id }));
+  APPLIED.forEach(proj);
   return a;
 }
 function route() {
@@ -305,7 +309,7 @@ function route() {
   return { kind: first.kind, id: first.id };
 }
 function go(kind, id) {
-  const h = ({ l: "lezione-", p: "progetto-", a: "allenamento-" })[kind] + id;
+  const h = ({ l: "lezione-", p: "progetto-", a: "allenamento-", r: "" })[kind] + id;
   if (location.hash.slice(1) == h) render(); else location.hash = h;
 }
 
@@ -316,9 +320,11 @@ function renderNav(r) {
   let h = "<h3>Le basi</h3>";
   h += LESSONS.map((l, i) => `<a href="#lezione-${l.id}" class="${r.kind == "l" && r.id == l.id ? "on" : ""}"><span class="dot ${S.done[l.id] ? "done" : ""}">${S.done[l.id] ? "✓" : i + 1}</span><span>${esc(l.title)}<small>${esc(l.short)}</small></span></a>`).join("");
   h += "<h3>Progetti guidati</h3>";
-  h += PROJECTS.map(p => { const d = projDone(p), n = p.steps.length; return `<a href="#progetto-${p.id}" class="${r.kind == "p" && r.id == p.id ? "on" : ""}"><span class="dot ${d == n ? "done" : d ? "part" : ""}">${d == n ? "✓" : d + "/" + n}</span><span>${esc(p.title)}<small>${esc(p.uses)}</small></span></a>`; }).join("");
+  const projLink = p => { const d = projDone(p), n = p.steps.length; return `<a href="#progetto-${p.id}" class="${r.kind == "p" && r.id == p.id ? "on" : ""}"><span class="dot ${d == n ? "done" : d ? "part" : ""}">${d == n ? "✓" : d + "/" + n}</span><span>${esc(p.title)}<small>${esc(p.uses)}</small></span></a>`; };
+  h += GUIDED.map(projLink).join("");
   h += "<h3>Allenamento</h3>";
   h += PRACTICE.map((p, i) => { const d = S.done["pratica-" + p.id]; return `<a href="#allenamento-${p.id}" class="${r.kind == "a" && r.id == p.id ? "on" : ""}"><span class="dot ${d ? "done" : ""}">${d ? "✓" : i + 1}</span><span>${esc(p.title)}<small>${esc(p.uses.map(lessonTitle).join(", "))}</small></span></a>`; }).join("");
+  h += "<h3>Rust applicato</h3>" + APPLIED.map(projLink).join("");
   const due = dueQuestions().length, tracked = Object.keys(S.rev).length;
   h += `<h3>Ripasso</h3><a href="#ripasso" class="${r.kind == "r" ? "on" : ""}"><span class="dot ${due ? "part" : tracked ? "done" : ""}">${due || (tracked ? "✓" : "")}</span><span>Domande da ripassare<small>${due ? due + " da fare oggi" : tracked ? "niente per oggi" : "rispondi alle domande nelle lezioni"}</small></span></a>`;
   h += `<h3>I tuoi progressi</h3><div class="io"><button id="exp">Esporta</button><button id="imp">Importa</button><input type="file" id="impf" accept="application/json,.json" hidden></div>
@@ -398,16 +404,16 @@ function goalsHTML(it, g) {
 }
 const MINE = "$ cargo run · il tuo programma", EXP = "Output atteso";
 const testNames = it => [...it.tests.matchAll(/#\[test\]\s*fn\s+(\w+)/g)].map(m => m[1]);
-const readable = n => n.replace(/^tests::/, "").replace(/_/g, " ");
+const readable = n => n.replace(/^.*::/, "").replace(/_/g, " ");
 function testsListHTML(it, results) {
-  const by = Object.fromEntries((results || []).map(r => [r.name.replace(/^tests::/, ""), r]));
-  return `<ul class="checks">` + testNames(it).map(n => {
-    const r = by[n], st = r ? (r.ok ? "done" : "x") : "";
-    return `<li><span class="dot ${st}">${r ? (r.ok ? "✓" : "!") : ""}</span><span>${esc(readable(n))}${r && !r.ok && r.msg ? `<pre class="errs small">${esc(r.msg)}</pre>` : ""}</span></li>`;
-  }).join("") + "</ul>";
+  const res = results || [], by = Object.fromEntries(res.filter(r => /^tests::/.test(r.name)).map(r => [r.name.slice(7), r]));
+  const li = (label, r, mine) => `<li><span class="dot ${r ? (r.ok ? "done" : "x") : ""}">${r ? (r.ok ? "✓" : "!") : ""}</span><span>${esc(label)}${mine ? " <small>(test tuo)</small>" : ""}${r && !r.ok && r.msg ? `<pre class="errs small">${esc(r.msg)}</pre>` : ""}</span></li>`;
+  return `<ul class="checks">` + testNames(it).map(n => li(readable(n), by[n])).join("")
+    + res.filter(r => !/^tests::/.test(r.name)).map(r => li(readable(r.name), r, true)).join("") + "</ul>";
 }
 function panelTestsHTML(it, st, next) {
-  if (st.phase == "idle") return `<h3>Cosa controllano i test</h3>${testsListHTML(it)}
+  const goals = it.checks && it.checks.length ? goalsHTML(it, st.v ? st.v.goals : null) : "";
+  if (st.phase == "idle") return `<h3>Cosa controllano i test</h3>${testsListHTML(it)}${goals}
     <p class="note">Verifica compila il tuo codice ed esegue questi test sul Rust Playground ufficiale: l'esercizio è superato quando passano tutti.</p>`;
   if (st.phase == "running") return `<h3 class="wait">Compilo il tuo codice ed eseguo i test sul Rust Playground…</h3>${testsListHTML(it)}`;
   const { v, run } = st;
@@ -415,6 +421,7 @@ function panelTestsHTML(it, st, next) {
     case "preliminare": return `<h3>Il codice non è stato compilato</h3><p class="warn">${esc(run ? run.reason : "")} L'esercizio verrà segnato come completato quando i test potranno girare.</p><p><button id="retry">Riprova</button></p>${testsListHTML(it)}`;
     case "compile": return `<h3><span class="badge no">Non compila</span></h3><p>Ecco cosa dice il compilatore Rust. Gli errori nelle righe dopo il tuo codice riguardano i test: di solito vuol dire che manca una funzione o che la sua firma è diversa da quella richiesta.</p><pre class="errs">${esc(run.stderr)}</pre>`;
     case "runtime": return `<h3><span class="badge no">Errore durante l'esecuzione</span></h3><pre class="errs">${esc(run.stderr || run.detail || "")}</pre>`;
+    case "goals": return `<h3><span class="badge ok">Tutti i test superati</span><span class="badge no">Manca un obiettivo</span></h3>${goals}${testsListHTML(it, v.tests)}`;
     case "tests": { const ok = v.tests.filter(t => t.ok).length; return `<h3><span class="badge ok">Compila</span><span class="badge no">${ok} di ${v.expected} test superati</span></h3><p>Nei test falliti, <code>left</code> è il valore restituito dal tuo codice e <code>right</code> quello atteso.</p>${testsListHTML(it, v.tests)}`; }
     case "ok": return `<div class="win"><strong>Tutti i test superati.</strong> Il tuo codice funziona anche nei casi limite.${next ? `<p style="margin:12px 0 0"><button class="pri" id="next">${esc(next.label)}</button></p>` : ""}</div>${testsListHTML(it, v.tests)}`;
   }
@@ -608,13 +615,13 @@ function ripassoView() {
 function practiceView(id) {
   const i = PRACTICE.findIndex(p => p.id == id), p = PRACTICE[i], key = "pratica-" + p.id;
   const nextP = PRACTICE[i + 1], prevP = PRACTICE[i - 1];
-  const next = nextP ? { label: "Prossimo esercizio: " + nextP.title, fn: () => go("a", nextP.id) } : null;
+  const next = nextP ? { label: "Prossimo esercizio: " + nextP.title, fn: () => go("a", nextP.id) } : { label: "Passa a Rust applicato: " + APPLIED[0].title, fn: () => go("p", APPLIED[0].id) };
   $("#main").innerHTML = `<p class="crumb">Allenamento · esercizio ${i + 1} di ${PRACTICE.length}</p>
    <h1>${esc(p.title)}</h1>
    <p class="lead">Qui non c'è un codice guidato: scrivi da te, poi i test controllano il risultato su input diversi, casi limite compresi.</p>
    <p class="uses">Ripassa se serve: ${p.uses.map(u => `<a href="#lezione-${u}">${esc(lessonTitle(u))}</a>`).join(", ")}</p>
    ${exerciseHTML(p, key)}
-   <div class="nav2">${prevP ? `<a class="btn" href="#allenamento-${prevP.id}">← ${esc(prevP.title)}</a>` : "<span></span>"}${nextP ? `<a class="btn" href="#allenamento-${nextP.id}">${esc(nextP.title)} →</a>` : `<a class="btn" href="#ripasso">Ripasso →</a>`}</div>`;
+   <div class="nav2">${prevP ? `<a class="btn" href="#allenamento-${prevP.id}">← ${esc(prevP.title)}</a>` : "<span></span>"}${nextP ? `<a class="btn" href="#allenamento-${nextP.id}">${esc(nextP.title)} →</a>` : `<a class="btn" href="#progetto-${APPLIED[0].id}">Rust applicato →</a>`}</div>`;
   bindExercise(p, key, next);
 }
 
@@ -635,21 +642,22 @@ function lessonView(id) {
 }
 
 function projectView(id) {
-  const pi = PROJECTS.findIndex(p => p.id == id), p = PROJECTS[pi];
+  const p = PROJECTS.find(p => p.id == id);
   let si = S.step[id] ?? p.steps.findIndex((s, k) => !S.done[id + "-" + (k + 1)]);
   if (si < 0 || si >= p.steps.length) si = 0;
   S.step[id] = si; save();
   const st = p.steps[si], key = id + "-" + (si + 1), last = p.steps[p.steps.length - 1];
-  const nextP = PROJECTS[pi + 1];
+  const group = p.applied ? APPLIED : GUIDED, gi = group.indexOf(p), nextP = group[gi + 1];
+  const shown = p.steps.filter(s => s.out).pop();
   const next = si < p.steps.length - 1 ? { label: "Passo successivo: " + p.steps[si + 1].title, fn: () => { S.step[id] = si + 1; save(); render(); scrollTo({ top: 0 }); } }
-    : nextP ? { label: "Prossimo progetto: " + nextP.title, fn: () => go("p", nextP.id) } : { label: "Passa all'allenamento", fn: () => go("a", PRACTICE[0].id) };
-  $("#main").innerHTML = `<p class="crumb">Progetto guidato ${pi + 1} di ${PROJECTS.length}</p>
+    : nextP ? { label: "Prossimo progetto: " + nextP.title, fn: () => go("p", nextP.id) } : p.applied ? { label: "Vai al ripasso", fn: () => go("r", "ripasso") } : { label: "Passa all'allenamento", fn: () => go("a", PRACTICE[0].id) };
+  $("#main").innerHTML = `<p class="crumb">${p.applied ? "Rust applicato" : "Progetto guidato"} ${gi + 1} di ${group.length}</p>
    <h1>${esc(p.title)}</h1>
    <div class="hero"><div><p class="lead">${esc(p.intro)}</p><p class="uses">Userai: ${esc(p.uses)}</p></div>
-    <div>${term("Il risultato finale", last.out)}</div></div>
+    <div>${term(shown == last ? "Il risultato finale" : "Un risultato del progetto", shown.out)}</div></div>
    <div class="steps" role="tablist">${p.steps.map((s, k) => `<button role="tab" aria-selected="${k == si}" data-step="${k}" class="${k == si ? "on" : ""} ${S.done[id + "-" + (k + 1)] ? "done" : ""}"><b>Passo ${k + 1}${S.done[id + "-" + (k + 1)] ? " · fatto" : ""}</b>${esc(s.title)}</button>`).join("")}</div>
    <h2>${esc(st.title)}</h2>
-   <div class="theory">${st.theory}</div>
+   ${st.example ? `<div class="two"><div class="theory">${st.theory}</div>${codeBox(st.exampleTitle || "Esempio", st.example)}</div>` : `<div class="theory">${st.theory}</div>`}
    ${exerciseHTML(st, key)}`;
   document.querySelectorAll("[data-step]").forEach(b => b.onclick = () => { S.step[id] = +b.dataset.step; save(); render(); });
   bindExercise(st, key, next);
@@ -706,7 +714,7 @@ function bindExercise(it, key, next) {
     const run = it.tests ? await runOnPlayground(code + "\n\n" + it.tests, ctl.signal, true) : await runOnPlayground(code, ctl.signal);
     if (ctl.signal.aborted || !panel.isConnected) return;
     running = null; vb.disabled = false;
-    const v = it.tests ? Verify.verdictTests(it, run) : Verify.verdict(it, it.out, code, run);
+    const v = it.tests ? Verify.verdictTests(it, run, code) : Verify.verdict(it, it.out, code, run);
     state = { phase: "done", v, run };
     if (v.done) { S.done[key] = 1; save(); renderNav(route()); }
     draw();

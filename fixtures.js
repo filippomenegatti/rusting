@@ -1,5 +1,9 @@
 // Casi di prova per il motore di verifica: soluzioni sbagliate che devono essere
 // rifiutate (pass: false) e soluzioni alternative valide che devono essere accettate.
+const APPLIED = require("./applied.js");
+const step = (p, n) => APPLIED.find(x => x.id == p).steps[n - 1];
+const sub = (code, a, b) => { if (!code.includes(a)) throw new Error("fixture: testo non trovato: " + a); return code.replace(a, () => b); };
+
 module.exports = [
 { key: "ciao", pass: false, why: "nome diverso da quello richiesto (Bob)", code: `fn main() {
     let nome = "Bob";
@@ -343,5 +347,35 @@ fn triangolo(altezza: usize) {
 
 fn main() {
     triangolo(4);
-}` }
+}` },
+
+// Rust applicato
+{ key: "csv-4", pass: false, why: "incasso calcolato senza il prezzo", code: sub(step("csv", 4).solution, "voce.1 += q as u64 * v.centesimi as u64;", "voce.1 += q as u64;") },
+{ key: "csv-2", pass: false, why: "quantità non numerica trattata come mancante", code: sub(step("csv", 2).solution, `Some(campi[3].parse().map_err(|_| format!("quantità non valida: {}", campi[3]))?)`, "campi[3].parse().ok()") },
+{ key: "json-3", pass: false, why: "array che accetta una virgola finale", code: sub(step("json", 3).solution, `            elementi.push(self.valore()?);
+            self.spazi();`, `            self.spazi();
+            if self.guarda() == Some(']') {
+                self.pos += 1;
+                return Ok(Json::Arr(elementi));
+            }
+            elementi.push(self.valore()?);
+            self.spazi();`) },
+{ key: "log-2", pass: true, why: "variante con if e len() invece degli slice pattern", code: sub(step("log", 2).solution, step("log", 2).solution.slice(step("log", 2).solution.indexOf("fn leggi_argomenti")), `fn leggi_argomenti(args: &[&str]) -> Result<Comando, String> {
+    if args.len() == 1 && args[0] == "conta" {
+        return Ok(Comando::Conta);
+    }
+    if args.len() == 2 && args[0] == "filtra" {
+        return match Livello::da_testo(args[1]) {
+            Some(l) => Ok(Comando::Filtra(l)),
+            None => Err(format!("livello sconosciuto: {}", args[1])),
+        };
+    }
+    if args.len() == 2 && args[0] == "cerca" {
+        return Ok(Comando::Cerca(args[1].to_lowercase()));
+    }
+    Err(USO.to_string())
+}`) },
+{ key: "log-4", pass: false, why: "codice giusto ma senza un test proprio", code: step("log", 4).solution.slice(0, step("log", 4).solution.indexOf("#[cfg(test)]")) },
+{ key: "log-4", pass: false, why: "test proprio che fallisce", code: sub(step("log", 4).solution, `Ok("info: 0, warn: 1, error: 0".to_string())`, `Ok("info: 1, warn: 0, error: 0".to_string())`) },
+{ key: "log-4", pass: true, why: "test proprio scritto con assert! e matches!", code: sub(step("log", 4).solution, `assert_eq!(principale(&["conta"], log), Ok("info: 0, warn: 1, error: 0".to_string()));`, `assert!(matches!(principale(&["vola"], log), Err(_)));`) },
 ];

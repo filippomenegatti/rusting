@@ -26,5 +26,12 @@
  "testo-1": "12 parole\n[\"il\", \"gatto\", \"dorme\", \"il\"]",
  "testo-2": "il: 3\ngatto: 3\ncane: 1\nparole diverse: 8",
  "testo-3": "il: 4\ngatto: 3\ncane: 2\nabbaia: 1",
- "testo-4": "il       ██████ 6\ngatto    █████ 5\ncane     ██ 2\na        █ 1\nabbaia   █ 1"
+ "testo-4": "il       ██████ 6\ngatto    █████ 5\ncane     ██ 2\na        █ 1\nabbaia   █ 1",
+ "csv-1": "Colonne: data | regione | prodotto | quantita | prezzo\nRiga 7: 4 campi invece di 5\nRighe di dati: 9",
+ "csv-3": "Riga 7 scartata: attesi 5 campi, trovati 4\nRiga 9 scartata: quantità non valida: dieci\nRighe valide: 7, scartate: 2\nSenza quantità: 1\nCaffè venduti: 32",
+ "csv-4": "Regione  Pezzi     Incasso\nCentro       9     36,90 €\nNord        24     82,60 €\nSud         28     90,40 €\nTotale            209,90 €",
+ "json-1": "{\"nome\": \"Ada\", \"eta\": 36, \"linguaggi\": [\"Rust\", \"Python\"], \"attiva\": true, \"capo\": null}\n[]",
+ "json-4": "OK  Ada (36 anni): Rust, Python\nOK  Bob (41 anni)\nERR il campo \"eta\" ha il tipo sbagliato\nERR il campo \"linguaggi\" ha il tipo sbagliato\nERR manca il campo \"nome\"\nERR JSON non valido: attesa una chiave tra virgolette alla posizione 27",
+ "log-1": "Voci lette: 6, righe ignorate: 2\n08:01:10 connessione al database fallita\n08:01:15 database non raggiungibile",
+ "log-3": "$ log conta\ninfo: 3, warn: 1, error: 2\n$ log filtra warn\n08:00:05 [WARN] disco pieno all'85%\n$ log cerca Database\n08:01:10 [ERROR] connessione al database fallita\n08:01:15 [ERROR] database non raggiungibile\n$ log cerca rete\nnessuna voce contiene \"rete\"\n$ log filtra\nerrore: uso: log conta | log filtra LIVELLO | log cerca PAROLA"
 }

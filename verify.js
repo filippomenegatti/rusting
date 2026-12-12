@@ -10,7 +10,6 @@ const Verify = (() => {
   // Normalizza l'output: fine riga Unix, niente spazi a fine riga né righe vuote finali.
   const norm = s => String(s ?? "").replace(/\r\n/g, "\n").split("\n").map(l => l.replace(/\s+$/, "")).join("\n").replace(/\n+$/, "");
 
-  // Toglie dalle diagnostiche le righe di avanzamento di Cargo.
   // Toglie le righe di Cargo e i blocchi di warning: a chi impara serve vedere prima l'errore vero.
   const cleanErr = s => String(s ?? "").split("\n").filter(l => !/^\s*(Compiling|Finished|Running) /.test(l)).join("\n")
     .split(/\n\s*\n/).map(b => /^\s*warning\b/.test(b) ? b.split("\n").filter(l => /^error\b/.test(l)).join("\n") : b)
@@ -58,15 +57,20 @@ const Verify = (() => {
     return { results, summary: !!sum, allOk: !!sum && sum[1] == "ok" };
   }
 
-  // Esercizi con test: superato solo se compila e passano tutti i test previsti.
-  function verdictTests(it, run) {
-    const expected = (it.tests.match(/#\[test\]/g) || []).length;
-    if (!run || run.status == "unavailable") return { kind: "preliminare", done: false };
-    if (run.status == "compile_error") return { kind: "compile", done: false };
+  // Esercizi con test: superato solo se compila, passano tutti i test previsti
+  // (quelli dell'esercizio più quelli scritti da chi impara) e gli obiettivi sono rispettati.
+  const countTests = c => (strip(c).match(/#\s*\[\s*test\s*\]/g) || []).length;
+  function verdictTests(it, run, code = "") {
+    const expected = countTests(it.tests) + countTests(code);
+    const g = it.checks ? goals(it, code) : [], goalsOk = g.every(Boolean);
+    const base = { goals: g, goalsOk, expected, done: false };
+    if (!run || run.status == "unavailable") return { ...base, kind: "preliminare" };
+    if (run.status == "compile_error") return { ...base, kind: "compile" };
     const t = parseTests(run.stdout);
-    if (!t.summary) return { kind: "runtime", done: false };
-    const done = t.allOk && t.results.length == expected && t.results.every(r => r.ok);
-    return { kind: done ? "ok" : "tests", tests: t.results, expected, done };
+    if (!t.summary) return { ...base, kind: "runtime" };
+    const testsOk = t.allOk && t.results.length == expected && t.results.every(r => r.ok);
+    const done = testsOk && goalsOk;
+    return { ...base, kind: done ? "ok" : testsOk ? "goals" : "tests", tests: t.results, done };
   }
 
   return { EDITION, strip, norm, cleanErr, goals, fromPlayground, verdict, parseTests, verdictTests };

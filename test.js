@@ -66,6 +66,28 @@ for (const l of LESSONS) {
   if (r.status != "ok") fail(l.id, "l'esempio non compila o va in errore:\n" + (r.stderr || ""));
 }
 
+// Frammenti della teoria: compilano ed eseguono stampando ciò che dichiarano,
+// oppure falliscono con l'errore dichiarato (vedi snip e snipErr in content.js).
+const unhtml = s => s.replace(/&quot;/g, '"').replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
+let nsnip = 0;
+for (const [id, html] of [...LESSONS.map(l => [l.id, l.theory]), ...PROJECTS.flatMap(p => p.steps.map((s, i) => [p.id + "-" + (i + 1), s.theory]))]) {
+  let k = 0;
+  for (const m of html.matchAll(/<pre class="code snip"((?: data-\w+="[^"]*")*)>([\s\S]*?)<\/pre>/g)) {
+    nsnip++; k++;
+    const where = `${id}, frammento ${k} della teoria`;
+    const at = Object.fromEntries([...m[1].matchAll(/data-(\w+)="([^"]*)"/g)].map(a => [a[1], unhtml(a[2])]));
+    let src = unhtml(m[2]);
+    if (!/\bfn main\s*\(/.test(src)) src = "fn main() {\n" + src + "\n}";
+    const r = run(src);
+    if (at.err == "panic") { if (r.status != "runtime_error") fail(where, "doveva andare in panic, ottenuto", r.status, r.stderr || ""); }
+    else if (at.err) {
+      if (r.status != "compile_error") fail(where, "doveva non compilare, ottenuto", r.status);
+      else if (at.err != "compile" && !r.stderr.includes("error[" + at.err + "]")) fail(where, "atteso l'errore", at.err, "ottenuto:\n" + r.stderr.split("\n").filter(l => /^error/.test(l)).join("\n"));
+    } else if (r.status != "ok") fail(where, "non compila o va in errore:\n" + (r.stderr || ""));
+    else if (at.out !== undefined && V.norm(r.stdout) !== V.norm(at.out)) fail(where, "output diverso da quello dichiarato:\n" + r.stdout);
+  }
+}
+
 // Domande "Prevedi": la risposta giusta deve esserlo davvero.
 for (const [lid, qs] of Object.entries(QUIZ)) {
   if (!LESSONS.some(l => l.id == lid)) fail("quiz per una lezione inesistente:", lid);
@@ -215,5 +237,5 @@ if (WRITE) {
 }
 fs.rmSync(tmp, { recursive: true, force: true });
 const nq = Object.values(QUIZ).reduce((a, q) => a + q.length, 0);
-console.log(failures ? `${failures} errori` : `OK: ${items.length - APPLIED.reduce((a, p) => a + p.steps.length, 0)} esercizi guidati, ${APPLIED.reduce((a, p) => a + p.steps.length, 0)} passi applicati, ${PRACTICE.length} di allenamento, ${nq} domande e ${FIXTURES.length} casi di prova`);
+console.log(failures ? `${failures} errori` : `OK: ${items.length - APPLIED.reduce((a, p) => a + p.steps.length, 0)} esercizi guidati, ${APPLIED.reduce((a, p) => a + p.steps.length, 0)} passi applicati, ${PRACTICE.length} di allenamento, ${nq} domande, ${nsnip} frammenti della teoria e ${FIXTURES.length} casi di prova`);
 process.exitCode = failures ? 1 : 0;

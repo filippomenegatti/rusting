@@ -4,10 +4,10 @@ Una web app per imparare Rust in italiano, scrivendo codice.
 
 **Provala online: https://filippomenegatti.github.io/rusting/**
 
-- **16 lezioni sulle basi**: variabili, tipi, funzioni, controllo di flusso, stack e heap con `Copy` e `Clone`, ownership, prestiti mutabili e borrow checker, struct, enum e `match`, collezioni, gestione degli errori, trait, generics, lifetimes, iteratori e closure.
+- **16 lezioni sulle basi**: variabili, tipi, funzioni, controllo di flusso, stack e heap con `Copy` e `Clone`, ownership, prestiti mutabili e borrow checker, struct, enum e `match`, collezioni, gestione degli errori, trait, generics, lifetimes, iteratori e closure. Ogni lezione spiega il *perché* con frammenti di codice brevi, gli errori del compilatore che incontrerai (`E0384`, `E0382`, `E0502`…) e, dove serve, il confronto con Python.
 - **Simulatore di memoria**: nelle lezioni su memoria, ownership, prestiti e lifetimes uno schema passo passo mostra stack, heap e riferimenti per move, borrow, clone, `Copy`, conflitti tra prestiti e riferimenti pendenti.
 - **3 progetti guidati da 4 passi ciascuno**: un disegno ASCII, uno scontrino della spesa, un analizzatore di testo con istogramma.
-- **Domande «Prevedi»** in ogni lezione (28 in tutto): prima di scrivere codice, indovini se un frammento compila o cosa stampa, e leggi perché.
+- **Domande «Prevedi»** in ogni lezione (38 in tutto): prima di scrivere codice, indovini se un frammento compila o cosa stampa, e leggi perché.
 - **8 esercizi di allenamento** senza codice guidato: scrivi la funzione da zero e una serie di test la controlla su input diversi e casi limite. Uno degli esercizi è un programma da correggere, con errori di compilazione e un bug di logica.
 - **3 progetti di Rust applicato**, pensati per chi viene da Python e dall'analisi dati:
   - *Analizzatore CSV*: righe incomplete, valori mancanti con `Option`, errori con `Result`, aggregazione per regione con `BTreeMap`;
@@ -92,6 +92,7 @@ node smoke.js               # prova manuale con il Playground vero (serve la ret
 - nessun codice iniziale superi già la verifica;
 - ogni soluzione di allenamento o di un passo con test superi i test, e nessun codice iniziale li superi;
 - ogni domanda «Prevedi» abbia la risposta giusta: il codice viene compilato ed eseguito con `rustc`;
+- ogni frammento di codice nella teoria delle lezioni compili e stampi l'output indicato, oppure fallisca con l'errore dichiarato (per esempio `E0384`);
 - ogni caso in `fixtures.js` venga accettato o rifiutato come previsto;
 - gli scenari del simulatore siano coerenti (righe evidenziate valide, frecce verso elementi presenti);
 - le funzioni di `logic.js` diano i risultati attesi con date fittizie (fine mese, anni bisestili, ora legale).

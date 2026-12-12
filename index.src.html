@@ -68,6 +68,15 @@ main h2{font-size:clamp(24px,2.6vw,30px);margin:34px 0 12px}
 .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:32px;align-items:start;margin-top:20px}
 .theory p,.theory li{max-width:66ch}
 .theory ul{padding-left:1.2em}
+.theory h3{font:700 19px/1.3 "Fira Sans",sans-serif;margin:28px 0 8px}
+.theory h3:first-child{margin-top:0}
+.theory pre.snip{font-size:14px;margin:10px 0 18px;max-width:66ch}
+.theory .py{border-left:4px solid var(--rust);background:var(--panel);padding:10px 14px;border-radius:0 10px 10px 0;max-width:66ch}
+.theory .py b{display:block;font-size:14px;color:var(--rustd);margin-bottom:2px}
+.theory table{border-collapse:collapse;margin:10px 0 18px;max-width:66ch;font-size:15px}
+.theory th,.theory td{border:1px solid var(--line);padding:6px 10px;text-align:left;vertical-align:top}
+.theory th{background:var(--panel)}
+@media (min-width:981px){.two>.box{position:sticky;top:16px;max-height:calc(100vh - 32px);overflow:auto}}
 .box h3{font:600 15px/1.2 "Fira Sans",sans-serif;color:var(--mute);margin:0 0 8px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
 .box h3 span{display:flex;gap:8px}
 .box h3 button,.box h3 .btn{min-height:36px;font-size:14px;padding:0 12px}
@@ -804,6 +813,8 @@ function render() {
   else ripassoView();
   const t = r.kind == "l" ? lessonTitle(r.id) : r.kind == "p" ? PROJECTS.find(p => p.id == r.id).title : r.kind == "a" ? PRACTICE.find(p => p.id == r.id).title : "Ripasso";
   document.title = t + " · Rust, scrivendo";
+  // Evidenzia i frammenti di codice scritti nella teoria.
+  document.querySelectorAll(".theory pre.snip").forEach(p => { p.innerHTML = hl(p.textContent); });
   $("#nav").classList.remove("open"); $("#navbtn").setAttribute("aria-expanded", "false");
 }
 addEventListener("hashchange", () => { render(); scrollTo({ top: 0 }); });

@@ -27,6 +27,27 @@ variabili: [
     println!("{x}");
 }`, options: ["21\n20", "21\n21", "3\n20"], answer: 0,
    why: "Lo shadowing nel blocco interno vale solo fino alla graffa di chiusura: fuori dal blocco x torna a valere 20." },
+{ kind: "output", code: `fn main() {
+    let mut somma = 0;
+    for n in [1, 2, 3] {
+        let somma = somma + n;
+        print!("{somma} ");
+    }
+    println!("| {somma}");
+}`, options: ["1 2 3 | 0", "1 3 6 | 6", "1 3 6 | 0"], answer: 0,
+  why: "let dentro il ciclo crea a ogni giro una somma nuova, che parte dalla somma esterna (sempre 0) e sparisce a fine giro. La somma esterna non cambia mai." },
+{ kind: "compila", code: `fn main() {
+    let mut eta = 30;
+    eta = "trenta";
+    println!("{eta}");
+}`, compiles: false,
+  why: "mut permette di cambiare il valore, non il tipo: eta è un intero (E0308). Per cambiare tipo serve lo shadowing: let eta = \"trenta\";" },
+{ kind: "compila", code: `fn main() {
+    let testo = "12";
+    let testo: i32 = testo.parse().unwrap();
+    println!("{}", testo + 1);
+}`, compiles: true,
+  why: "Il secondo let crea una variabile nuova, di tipo i32, che nasconde la prima: lo shadowing può cambiare il tipo." }
 ],
 tipi: [
  { kind: "compila", code: `fn main() {
@@ -40,6 +61,10 @@ tipi: [
     println!("{} {}", t.1, t.0 + 1);
 }`, options: ["due 2", "1 due", "due 1"], answer: 0,
    why: "Gli indici delle tuple partono da 0: t.1 è \"due\", t.0 è 1." },
+{ kind: "output", code: `fn main() {
+    println!("{} {} {}", 7 / 2, -7 / 2, 300_i32 as u8);
+}`, options: ["3 -3 44", "3.5 -3.5 255", "3 -4 44"], answer: 0,
+  why: "La divisione tra interi tronca verso lo zero (3 e -3). as tra interi non controlla: 300 non sta in un u8 e riparte da capo, 300 - 256 = 44." }
 ],
 funzioni: [
  { kind: "compila", code: `fn doppio(x: i32) -> i32 {
@@ -81,6 +106,19 @@ flusso: [
     println!();
 }`, options: ["3 2 1", "4 3 2 1", "3 2 1 0"], answer: 0,
    why: "1..4 esclude il 4, quindi contiene 1, 2, 3; rev() li percorre al contrario." },
+{ kind: "compila", code: `fn main() {
+    let n = 5;
+    let segno = if n > 0 { "positivo" };
+    println!("{segno}");
+}`, compiles: false,
+  why: "Senza else, quando la condizione è falsa l'if non produce niente: non c'è un valore da assegnare a segno (E0317)." },
+{ kind: "output", code: `fn main() {
+    for i in 5..1 {
+        print!("{i} ");
+    }
+    println!("fine");
+}`, options: ["fine", "5 4 3 2 fine", "5 4 3 2 1 fine"], answer: 0,
+  why: "Un intervallo con l'inizio dopo la fine è vuoto. Per contare all'indietro si scrive (1..5).rev()." }
 ],
 memoria: [
  { kind: "compila", code: `#[derive(Clone, Copy)]
@@ -151,6 +189,14 @@ fn main() {
     println!("{}", c.n);
 }`, compiles: false,
    why: "&self permette solo di leggere: per modificare un campo il metodo deve prendere &mut self (errore E0594)." },
+{ kind: "compila", code: `struct Punto { x: i32, y: i32 }
+
+fn main() {
+    let p = Punto { x: 1, y: 2 };
+    p.x = 10;
+    println!("{} {}", p.x, p.y);
+}`, compiles: false,
+  why: "La mutabilità è della variabile, non del campo: p non è mut, quindi nessun campo si può modificare (E0594)." }
 ],
 enum: [
  { kind: "compila", code: `enum Direzione {
@@ -191,6 +237,12 @@ collezioni: [
     println!("{} {}", s.len(), s.chars().count());
 }`, options: ["5 4", "4 4", "4 5"], answer: 0,
    why: "len() conta i byte, e ò ne occupa 2; chars().count() conta i valori Unicode, che qui coincidono con le lettere." },
+{ kind: "compila", code: `fn main() {
+    let s = String::from("ciao");
+    let c = s[0];
+    println!("{c}");
+}`, compiles: false,
+  why: "Una String non si indicizza con un numero (E0277): il testo è UTF-8 e un byte può essere metà di un carattere. Si usa s.chars().next()." }
 ],
 errori: [
  { kind: "compila", code: `fn leggi() -> i32 {
@@ -207,6 +259,12 @@ fn main() {
     println!("{}", r.unwrap_or(0));
 }`, options: ["0", "no", "Il programma va in panic"], answer: 0,
    why: "unwrap_or restituisce il valore dentro Ok, oppure il valore di riserva se c'è un Err: niente panic." },
+{ kind: "output", code: `fn main() {
+    let a = "8".parse::<i32>().unwrap_or(0);
+    let b = "otto".parse::<i32>().unwrap_or(0);
+    println!("{a} {b}");
+}`, options: ["8 0", "8 otto", "Il programma va in panic"], answer: 0,
+  why: "unwrap_or restituisce il valore se il parse riesce, altrimenti il valore di riserva: niente panic." }
 ],
 trait: [
  { kind: "compila", code: `trait Saluto {
@@ -229,6 +287,14 @@ fn main() {
     println!("{}", maggiore(1, 2));
 }`, compiles: false,
    why: "Senza il bound PartialOrd il compilatore non sa se due T si possono confrontare con > (errore E0369)." },
+{ kind: "output", code: `fn maggiore<T: PartialOrd>(a: T, b: T) -> T {
+    if a > b { a } else { b }
+}
+
+fn main() {
+    println!("{} {}", maggiore(3, 9), maggiore("mela", "kiwi"));
+}`, options: ["9 mela", "9 kiwi", "3 mela"], answer: 0,
+  why: "Le stringhe si confrontano in ordine alfabetico: «mela» viene dopo «kiwi», quindi è la maggiore." }
 ],
 lifetimes: [
  { kind: "compila", code: `fn prima(x: &str, y: &str) -> &str {

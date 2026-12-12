@@ -60,6 +60,12 @@ for (const it of items) {
   if (vst.done) fail(it.key, "il codice iniziale supera già la verifica");
 }
 
+// Gli esempi delle lezioni devono compilare ed eseguire.
+for (const l of LESSONS) {
+  const r = run(l.example);
+  if (r.status != "ok") fail(l.id, "l'esempio non compila o va in errore:\n" + (r.stderr || ""));
+}
+
 // Domande "Prevedi": la risposta giusta deve esserlo davvero.
 for (const [lid, qs] of Object.entries(QUIZ)) {
   if (!LESSONS.some(l => l.id == lid)) fail("quiz per una lezione inesistente:", lid);

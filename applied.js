@@ -457,6 +457,7 @@ steps: [
 {
 title: "Righe e campi",
 theory: `<p>In Python useresti <code>csv.reader</code> o <code>pandas.read_csv</code>. Qui fai tutto a mano per vedere cosa succede davvero: un CSV è testo, <code>lines()</code> lo divide in righe e <code>split(',')</code> divide ogni riga nei suoi campi.</p>
+<p>Attenzione: <code>split(',')</code> basta per questi dati, scritti apposta, ma non è un lettore CSV completo. Un CSV vero può avere campi tra virgolette che contengono virgole o a capo, come <code>"Rossi, Mario"</code>: per quelli si usa il crate <code>csv</code>, che vedrai alla fine del progetto.</p>
 <p>Il Playground non può leggere file, quindi i dati sono nella costante <code>DATI</code>. In un programma vero scriveresti <code>let dati = std::fs::read_to_string("vendite.csv")?;</code> e il resto resterebbe uguale.</p>
 <p><code>lines()</code> restituisce un iteratore: la prima chiamata a <code>next()</code> consuma l'intestazione, quindi un <code>for</code> sullo stesso iteratore parte dalla seconda riga.</p>`,
 task: `Conta le righe di dati e segnala quelle che non hanno tanti campi quante sono le colonne, con il loro numero di riga nel file (l'intestazione è la riga 1).`,
@@ -697,7 +698,7 @@ exampleTitle: "In un progetto vero",
 {
 id: "json", title: "Lettore JSON", short: "Un parser ricorsivo e dati con tipi espliciti",
 uses: "enum, match, ricorsione, Result, Vec<char>, Display",
-intro: "Scrivi da zero un lettore di JSON: un enum per rappresentare qualsiasi valore, un parser ricorsivo che trasforma il testo in quell'enum, poi la conversione verso una struct con tipi precisi e messaggi d'errore chiari. È quello che json.loads fa per te in Python, e che serde fa in Rust.",
+intro: "Scrivi da zero un lettore di JSON: un enum per rappresentare qualsiasi valore, un parser ricorsivo che trasforma il testo in quell'enum, poi la conversione verso una struct con tipi precisi e messaggi d'errore chiari. È una versione semplificata di quello che json.loads fa per te in Python, e che serde fa in Rust: legge un sottoinsieme di JSON, dichiarato passo per passo.",
 steps: [
 {
 title: "Un enum per ogni valore",
@@ -776,7 +777,8 @@ hints: [
 title: "Leggere i valori semplici",
 theory: `<p>Un parser legge il testo un carattere alla volta. Qui i caratteri stanno in un <code>Vec&lt;char&gt;</code> e <code>pos</code> dice dove sei arrivato: <code>guarda()</code> restituisce il carattere corrente senza consumarlo, <code>parola</code> consuma una parola fissa come <code>null</code>.</p>
 <p>Il cuore è <code>valore()</code>: guarda il primo carattere e decide cosa sta per arrivare. Una <code>n</code> annuncia <code>null</code>, una cifra o un <code>-</code> annunciano un numero. Se il carattere non va bene, o il testo è finito, non c'è panic: restituisci un <code>Err</code> con la posizione, così chi usa il parser sa dove guardare.</p>
-<p>La guardia <code>Some(c) if c == '-' || c.is_ascii_digit() =&gt;</code> fa scattare un ramo del <code>match</code> solo se la condizione è vera.</p>`,
+<p>La guardia <code>Some(c) if c == '-' || c.is_ascii_digit() =&gt;</code> fa scattare un ramo del <code>match</code> solo se la condizione è vera.</p>
+<p>Il nostro <code>numero</code> è volutamente semplice: raccoglie cifre, <code>-</code> e <code>.</code> e lascia decidere a <code>parse::&lt;f64&gt;()</code>. Così rifiuta <code>1.2.3</code> ma accetta <code>01</code> e <code>1.</code>, che il JSON vero non ammette, e non legge gli esponenti come <code>1e3</code>. Un lettore completo seguirebbe la grammatica dello standard (RFC 8259).</p>`,
 task: `Scrivi <code>numero</code> e completa <code>valore</code>: un numero comincia con <code>-</code> o con una cifra, qualsiasi altro carattere è un errore, e lo è anche un testo che finisce prima del valore.`,
 starter: JSON_ENUM + "\n\n" + JSON_BASE + R`
 
@@ -847,6 +849,12 @@ mod tests {
     }
 
     #[test]
+    fn esponenti_non_supportati() {
+        // Sottoinsieme dichiarato: 1e3 è JSON valido, ma questo lettore non lo legge.
+        assert!(leggi("1e3").is_err());
+    }
+
+    #[test]
     fn parola_sbagliata_da_errore() {
         assert!(leggi("tru").is_err());
         assert!(leggi("nulla").is_err());
@@ -857,7 +865,7 @@ mod tests {
 title: "Stringhe, array e oggetti",
 theory: `<p>Qui il parser diventa <strong>ricorsivo</strong>: un array contiene valori, e per leggere ogni valore <code>array</code> chiama <code>valore</code>, che a sua volta può chiamare <code>array</code> se trova un altro <code>[</code>. Così <code>[[1], [true]]</code> si legge senza scrivere niente di speciale.</p>
 <p><code>oggetto</code> è già scritto e ti fa da modello: salta la parentesi, gestisce il caso vuoto, poi in un <code>loop</code> legge un elemento e guarda cosa viene dopo. Una virgola vuol dire «continua», la parentesi di chiusura vuol dire «fine», qualsiasi altra cosa è un errore. Con <code>?</code> un errore in un valore annidato risale fino a <code>leggi</code>.</p>
-<p>Semplificazione: le stringhe non gestiscono le sequenze come <code>\\"</code> o <code>\\n</code>, che un parser completo dovrebbe trasformare.</p>`,
+<p>Semplificazioni: le stringhe non rifiutano i caratteri di controllo, come un a capo scritto direttamente, e non gestiscono le sequenze come <code>\\"</code> o <code>\\n</code>, che un parser completo dovrebbe trasformare.</p>`,
 task: `Scrivi <code>array</code>, sul modello di <code>oggetto</code>. Deve accettare array vuoti e annidati, e rifiutare una virgola mancante, una virgola finale e un array non chiuso.`,
 starter: JSON_ENUM + "\n\n" + JSON_BASE + JSON_NUMERO + JSON_STRINGA + R`
 

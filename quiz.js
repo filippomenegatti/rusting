@@ -190,7 +190,7 @@ collezioni: [
     let s = String::from("però");
     println!("{} {}", s.len(), s.chars().count());
 }`, options: ["5 4", "4 4", "4 5"], answer: 0,
-   why: "len() conta i byte, e ò ne occupa 2; chars().count() conta i caratteri." },
+   why: "len() conta i byte, e ò ne occupa 2; chars().count() conta i valori Unicode, che qui coincidono con le lettere." },
 ],
 errori: [
  { kind: "compila", code: `fn leggi() -> i32 {

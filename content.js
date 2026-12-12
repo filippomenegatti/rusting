@@ -235,10 +235,12 @@ FizzBuzz`
 {
 id: "memoria", title: "Stack, heap e copie", short: "dove vivono i dati, Copy e Clone",
 sim: ["copy", "move", "clone"],
-theory: `<p>Un programma usa due zone di memoria. Lo <strong>stack</strong> è veloce e ordinato: ci finiscono i valori di dimensione nota e fissa, come <code>i32</code>, <code>bool</code>, <code>char</code> o una tupla di numeri. Quando una funzione termina, le sue variabili sullo stack spariscono tutte insieme.</p>
+theory: `<p>Un programma usa due zone di memoria. Lo <strong>stack</strong> è veloce e ordinato: ci finiscono le variabili locali delle funzioni, che devono avere una dimensione nota già durante la compilazione, come un <code>i32</code>, un <code>bool</code>, un <code>char</code> o una tupla di numeri. Quando una funzione termina, le sue variabili sullo stack spariscono tutte insieme.</p>
 <p>Lo <strong>heap</strong> serve per i dati che possono crescere, o la cui dimensione si conosce solo durante l'esecuzione: il testo di una <code>String</code>, gli elementi di un <code>Vec</code>. Una <code>String</code> è fatta di due parti: sullo stack tre numeri (un puntatore al testo, la lunghezza e la capacità), nello heap i byte del testo.</p>
-<p>Per questo assegnare una <code>String</code> non la copia: si copiano i tre numeri, e la proprietà del testo passa alla nuova variabile. È il <em>move</em>, che vedrai meglio nella prossima lezione. I tipi che vivono interamente sullo stack implementano invece il trait <code>Copy</code> e vengono copiati in automatico.</p>
-<p>Puoi rendere <code>Copy</code> anche una tua struct con <code>#[derive(Clone, Copy)]</code>, purché tutti i suoi campi siano <code>Copy</code>: una struct che contiene una <code>String</code> non può esserlo. Per tutto il resto c'è <code>.clone()</code>, una copia esplicita che duplica anche i dati nello heap.</p>`,
+<p>Per questo assegnare una <code>String</code> non la copia: si copiano i tre numeri, e la proprietà del testo passa alla nuova variabile. È il <em>move</em>, che vedrai meglio nella prossima lezione. I numeri, <code>bool</code> e <code>char</code> implementano invece il trait <code>Copy</code>: assegnarli copia il valore, e l'originale resta valido.</p>
+<p>Attenzione a non confondere le due cose: <code>Copy</code> non dipende da dove sta un valore, ma da una scelta del tipo. Una struct fatta di soli interi non è <code>Copy</code> finché non lo dichiari, e un <code>Box&lt;i32&gt;</code> ha una dimensione fissa ma non è <code>Copy</code>, perché possiede un intero nello heap.</p>
+<p>Puoi rendere <code>Copy</code> anche una tua struct con <code>#[derive(Clone, Copy)]</code>, purché tutti i suoi campi siano <code>Copy</code>: una struct che contiene una <code>String</code> non può esserlo. Per tutto il resto c'è <code>.clone()</code>, una copia esplicita: per <code>String</code> e <code>Vec</code> duplica anche i dati nello heap, ma ogni tipo decide cosa vuol dire clonarlo. <code>Rc::clone</code>, per esempio, non copia i dati: aggiunge un proprietario che li condivide.</p>
+<p>Stack e heap, qui e nel simulatore, sono un modello per ragionare su ownership e prestiti, non una descrizione esatta: il compilatore può tenere un valore in un registro o eliminarlo del tutto.</p>`,
 example: `#[derive(Debug, Clone, Copy)]
 struct Punto {
     x: i32,
@@ -309,8 +311,9 @@ theory: `<p>L'ownership è l'idea che rende Rust unico: gestisce la memoria senz
 <ul><li>ogni valore ha un solo <strong>proprietario</strong>;</li><li>il proprietario può cambiare, ma ce n'è sempre uno solo alla volta;</li><li>quando il proprietario esce dal suo blocco, il valore viene liberato.</li></ul>
 <p>Con <code>let b = a;</code> una <code>String</code> viene <strong>spostata</strong> (move): da lì in poi <code>a</code> non è più utilizzabile. Lo stesso succede quando la passi a una funzione. I tipi semplici come gli interi vengono invece copiati. Per una copia esplicita c'è <code>.clone()</code>.</p>
 <p>Spesso vuoi solo <strong>prestare</strong> un valore: <code>&amp;s</code> è un riferimento in sola lettura (puoi averne quanti vuoi), <code>&amp;mut s</code> permette di modificarlo (uno alla volta, e il valore stesso deve essere <code>mut</code>). Il compilatore che controlla queste regole si chiama <em>borrow checker</em>.</p>
-<p>L'esempio usa <code>&amp;String</code> per mostrare il prestito di una <code>String</code>. Quando una funzione deve solo leggere un testo, però, è meglio <code>&amp;str</code>: accetta sia una <code>String</code> prestata sia un letterale come <code>"ciao"</code>. Nell'esercizio userai questa forma.</p>`,
-example: `fn lunghezza(s: &String) -> usize {
+<p>Quando una funzione deve solo leggere un testo, come <code>lunghezza</code> nell'esempio, il parametro migliore è <code>&amp;str</code> e non <code>&amp;String</code>: accetta sia una <code>String</code> prestata, come <code>&amp;d</code>, sia un letterale come <code>"ciao"</code>. Nell'esercizio userai questa forma.</p>
+<p>Attenzione: <code>len()</code> conta i <strong>byte</strong>, non i caratteri. «è» occupa due byte. Per contare i caratteri c'è <code>s.chars().count()</code>, che conta i valori Unicode: di solito corrispondono alle lettere che vedi, ma non sempre (un'emoji composta può valerne diversi).</p>`,
+example: `fn lunghezza(s: &str) -> usize {
     s.len()
 }
 
@@ -325,7 +328,7 @@ fn main() {
     let c = b.clone();    // copia esplicita
     let mut d = c;
     aggiungi_punto(&mut d);
-    println!("{b} {d} ({} caratteri)", lunghezza(&d));
+    println!("{b} {d} ({} byte)", lunghezza(&d));
 }`,
 task: `Il programma non compila perché <code>frase</code> viene spostata nella prima funzione. Fai in modo che <code>conta_vocali</code> prenda in prestito il testo e che <code>urla</code> riceva un riferimento mutabile.`,
 starter: `fn conta_vocali(testo: String) -> usize {

@@ -12,7 +12,7 @@ const SIMS = (() => {
     copy: {
       title: "Copy", code: ["{", "    let x = 5;", "    let y = x;", "    println!(\"{x} {y}\");", "}"],
       steps: [
-        { hl: 1, vars: [I("x", 5)], heap: [], note: "x è un i32: ha una dimensione fissa e vive interamente sullo stack." },
+        { hl: 1, vars: [I("x", 5)], heap: [], note: "x è una variabile locale di tipo i32: nello schema il suo valore sta sullo stack." },
         { hl: 2, vars: [I("x", 5), I("y", 5)], heap: [], note: "i32 implementa Copy: y riceve una copia del valore e x resta valida." },
         { hl: 3, vars: [I("x", 5), I("y", 5)], heap: [], note: "Si possono usare entrambe. Non c'è niente nello heap, quindi niente da liberare." },
         { hl: 4, vars: [I("x", 5, "dropped"), I("y", 5, "dropped")], heap: [], note: "Fine del blocco: le variabili sullo stack spariscono insieme." },

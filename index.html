@@ -472,7 +472,7 @@ const SIMS = (() => {
     copy: {
       title: "Copy", code: ["{", "    let x = 5;", "    let y = x;", "    println!(\"{x} {y}\");", "}"],
       steps: [
-        { hl: 1, vars: [I("x", 5)], heap: [], note: "x è un i32: ha una dimensione fissa e vive interamente sullo stack." },
+        { hl: 1, vars: [I("x", 5)], heap: [], note: "x è una variabile locale di tipo i32: nello schema il suo valore sta sullo stack." },
         { hl: 2, vars: [I("x", 5), I("y", 5)], heap: [], note: "i32 implementa Copy: y riceve una copia del valore e x resta valida." },
         { hl: 3, vars: [I("x", 5), I("y", 5)], heap: [], note: "Si possono usare entrambe. Non c'è niente nello heap, quindi niente da liberare." },
         { hl: 4, vars: [I("x", 5, "dropped"), I("y", 5, "dropped")], heap: [], note: "Fine del blocco: le variabili sullo stack spariscono insieme." },
@@ -776,10 +776,12 @@ FizzBuzz`
 {
 id: "memoria", title: "Stack, heap e copie", short: "dove vivono i dati, Copy e Clone",
 sim: ["copy", "move", "clone"],
-theory: `<p>Un programma usa due zone di memoria. Lo <strong>stack</strong> è veloce e ordinato: ci finiscono i valori di dimensione nota e fissa, come <code>i32</code>, <code>bool</code>, <code>char</code> o una tupla di numeri. Quando una funzione termina, le sue variabili sullo stack spariscono tutte insieme.</p>
+theory: `<p>Un programma usa due zone di memoria. Lo <strong>stack</strong> è veloce e ordinato: ci finiscono le variabili locali delle funzioni, che devono avere una dimensione nota già durante la compilazione, come un <code>i32</code>, un <code>bool</code>, un <code>char</code> o una tupla di numeri. Quando una funzione termina, le sue variabili sullo stack spariscono tutte insieme.</p>
 <p>Lo <strong>heap</strong> serve per i dati che possono crescere, o la cui dimensione si conosce solo durante l'esecuzione: il testo di una <code>String</code>, gli elementi di un <code>Vec</code>. Una <code>String</code> è fatta di due parti: sullo stack tre numeri (un puntatore al testo, la lunghezza e la capacità), nello heap i byte del testo.</p>
-<p>Per questo assegnare una <code>String</code> non la copia: si copiano i tre numeri, e la proprietà del testo passa alla nuova variabile. È il <em>move</em>, che vedrai meglio nella prossima lezione. I tipi che vivono interamente sullo stack implementano invece il trait <code>Copy</code> e vengono copiati in automatico.</p>
-<p>Puoi rendere <code>Copy</code> anche una tua struct con <code>#[derive(Clone, Copy)]</code>, purché tutti i suoi campi siano <code>Copy</code>: una struct che contiene una <code>String</code> non può esserlo. Per tutto il resto c'è <code>.clone()</code>, una copia esplicita che duplica anche i dati nello heap.</p>`,
+<p>Per questo assegnare una <code>String</code> non la copia: si copiano i tre numeri, e la proprietà del testo passa alla nuova variabile. È il <em>move</em>, che vedrai meglio nella prossima lezione. I numeri, <code>bool</code> e <code>char</code> implementano invece il trait <code>Copy</code>: assegnarli copia il valore, e l'originale resta valido.</p>
+<p>Attenzione a non confondere le due cose: <code>Copy</code> non dipende da dove sta un valore, ma da una scelta del tipo. Una struct fatta di soli interi non è <code>Copy</code> finché non lo dichiari, e un <code>Box&lt;i32&gt;</code> ha una dimensione fissa ma non è <code>Copy</code>, perché possiede un intero nello heap.</p>
+<p>Puoi rendere <code>Copy</code> anche una tua struct con <code>#[derive(Clone, Copy)]</code>, purché tutti i suoi campi siano <code>Copy</code>: una struct che contiene una <code>String</code> non può esserlo. Per tutto il resto c'è <code>.clone()</code>, una copia esplicita: per <code>String</code> e <code>Vec</code> duplica anche i dati nello heap, ma ogni tipo decide cosa vuol dire clonarlo. <code>Rc::clone</code>, per esempio, non copia i dati: aggiunge un proprietario che li condivide.</p>
+<p>Stack e heap, qui e nel simulatore, sono un modello per ragionare su ownership e prestiti, non una descrizione esatta: il compilatore può tenere un valore in un registro o eliminarlo del tutto.</p>`,
 example: `#[derive(Debug, Clone, Copy)]
 struct Punto {
     x: i32,
@@ -850,8 +852,9 @@ theory: `<p>L'ownership è l'idea che rende Rust unico: gestisce la memoria senz
 <ul><li>ogni valore ha un solo <strong>proprietario</strong>;</li><li>il proprietario può cambiare, ma ce n'è sempre uno solo alla volta;</li><li>quando il proprietario esce dal suo blocco, il valore viene liberato.</li></ul>
 <p>Con <code>let b = a;</code> una <code>String</code> viene <strong>spostata</strong> (move): da lì in poi <code>a</code> non è più utilizzabile. Lo stesso succede quando la passi a una funzione. I tipi semplici come gli interi vengono invece copiati. Per una copia esplicita c'è <code>.clone()</code>.</p>
 <p>Spesso vuoi solo <strong>prestare</strong> un valore: <code>&amp;s</code> è un riferimento in sola lettura (puoi averne quanti vuoi), <code>&amp;mut s</code> permette di modificarlo (uno alla volta, e il valore stesso deve essere <code>mut</code>). Il compilatore che controlla queste regole si chiama <em>borrow checker</em>.</p>
-<p>L'esempio usa <code>&amp;String</code> per mostrare il prestito di una <code>String</code>. Quando una funzione deve solo leggere un testo, però, è meglio <code>&amp;str</code>: accetta sia una <code>String</code> prestata sia un letterale come <code>"ciao"</code>. Nell'esercizio userai questa forma.</p>`,
-example: `fn lunghezza(s: &String) -> usize {
+<p>Quando una funzione deve solo leggere un testo, come <code>lunghezza</code> nell'esempio, il parametro migliore è <code>&amp;str</code> e non <code>&amp;String</code>: accetta sia una <code>String</code> prestata, come <code>&amp;d</code>, sia un letterale come <code>"ciao"</code>. Nell'esercizio userai questa forma.</p>
+<p>Attenzione: <code>len()</code> conta i <strong>byte</strong>, non i caratteri. «è» occupa due byte. Per contare i caratteri c'è <code>s.chars().count()</code>, che conta i valori Unicode: di solito corrispondono alle lettere che vedi, ma non sempre (un'emoji composta può valerne diversi).</p>`,
+example: `fn lunghezza(s: &str) -> usize {
     s.len()
 }
 
@@ -866,7 +869,7 @@ fn main() {
     let c = b.clone();    // copia esplicita
     let mut d = c;
     aggiungi_punto(&mut d);
-    println!("{b} {d} ({} caratteri)", lunghezza(&d));
+    println!("{b} {d} ({} byte)", lunghezza(&d));
 }`,
 task: `Il programma non compila perché <code>frase</code> viene spostata nella prima funzione. Fai in modo che <code>conta_vocali</code> prenda in prestito il testo e che <code>urla</code> riceva un riferimento mutabile.`,
 starter: `fn conta_vocali(testo: String) -> usize {
@@ -2626,7 +2629,7 @@ collezioni: [
     let s = String::from("però");
     println!("{} {}", s.len(), s.chars().count());
 }`, options: ["5 4", "4 4", "4 5"], answer: 0,
-   why: "len() conta i byte, e ò ne occupa 2; chars().count() conta i caratteri." },
+   why: "len() conta i byte, e ò ne occupa 2; chars().count() conta i valori Unicode, che qui coincidono con le lettere." },
 ],
 errori: [
  { kind: "compila", code: `fn leggi() -> i32 {
@@ -3608,6 +3611,7 @@ steps: [
 {
 title: "Righe e campi",
 theory: `<p>In Python useresti <code>csv.reader</code> o <code>pandas.read_csv</code>. Qui fai tutto a mano per vedere cosa succede davvero: un CSV è testo, <code>lines()</code> lo divide in righe e <code>split(',')</code> divide ogni riga nei suoi campi.</p>
+<p>Attenzione: <code>split(',')</code> basta per questi dati, scritti apposta, ma non è un lettore CSV completo. Un CSV vero può avere campi tra virgolette che contengono virgole o a capo, come <code>"Rossi, Mario"</code>: per quelli si usa il crate <code>csv</code>, che vedrai alla fine del progetto.</p>
 <p>Il Playground non può leggere file, quindi i dati sono nella costante <code>DATI</code>. In un programma vero scriveresti <code>let dati = std::fs::read_to_string("vendite.csv")?;</code> e il resto resterebbe uguale.</p>
 <p><code>lines()</code> restituisce un iteratore: la prima chiamata a <code>next()</code> consuma l'intestazione, quindi un <code>for</code> sullo stesso iteratore parte dalla seconda riga.</p>`,
 task: `Conta le righe di dati e segnala quelle che non hanno tanti campi quante sono le colonne, con il loro numero di riga nel file (l'intestazione è la riga 1).`,
@@ -3848,7 +3852,7 @@ exampleTitle: "In un progetto vero",
 {
 id: "json", title: "Lettore JSON", short: "Un parser ricorsivo e dati con tipi espliciti",
 uses: "enum, match, ricorsione, Result, Vec<char>, Display",
-intro: "Scrivi da zero un lettore di JSON: un enum per rappresentare qualsiasi valore, un parser ricorsivo che trasforma il testo in quell'enum, poi la conversione verso una struct con tipi precisi e messaggi d'errore chiari. È quello che json.loads fa per te in Python, e che serde fa in Rust.",
+intro: "Scrivi da zero un lettore di JSON: un enum per rappresentare qualsiasi valore, un parser ricorsivo che trasforma il testo in quell'enum, poi la conversione verso una struct con tipi precisi e messaggi d'errore chiari. È una versione semplificata di quello che json.loads fa per te in Python, e che serde fa in Rust: legge un sottoinsieme di JSON, dichiarato passo per passo.",
 steps: [
 {
 title: "Un enum per ogni valore",
@@ -3927,7 +3931,8 @@ hints: [
 title: "Leggere i valori semplici",
 theory: `<p>Un parser legge il testo un carattere alla volta. Qui i caratteri stanno in un <code>Vec&lt;char&gt;</code> e <code>pos</code> dice dove sei arrivato: <code>guarda()</code> restituisce il carattere corrente senza consumarlo, <code>parola</code> consuma una parola fissa come <code>null</code>.</p>
 <p>Il cuore è <code>valore()</code>: guarda il primo carattere e decide cosa sta per arrivare. Una <code>n</code> annuncia <code>null</code>, una cifra o un <code>-</code> annunciano un numero. Se il carattere non va bene, o il testo è finito, non c'è panic: restituisci un <code>Err</code> con la posizione, così chi usa il parser sa dove guardare.</p>
-<p>La guardia <code>Some(c) if c == '-' || c.is_ascii_digit() =&gt;</code> fa scattare un ramo del <code>match</code> solo se la condizione è vera.</p>`,
+<p>La guardia <code>Some(c) if c == '-' || c.is_ascii_digit() =&gt;</code> fa scattare un ramo del <code>match</code> solo se la condizione è vera.</p>
+<p>Il nostro <code>numero</code> è volutamente semplice: raccoglie cifre, <code>-</code> e <code>.</code> e lascia decidere a <code>parse::&lt;f64&gt;()</code>. Così rifiuta <code>1.2.3</code> ma accetta <code>01</code> e <code>1.</code>, che il JSON vero non ammette, e non legge gli esponenti come <code>1e3</code>. Un lettore completo seguirebbe la grammatica dello standard (RFC 8259).</p>`,
 task: `Scrivi <code>numero</code> e completa <code>valore</code>: un numero comincia con <code>-</code> o con una cifra, qualsiasi altro carattere è un errore, e lo è anche un testo che finisce prima del valore.`,
 starter: JSON_ENUM + "\n\n" + JSON_BASE + R`
 
@@ -3998,6 +4003,12 @@ mod tests {
     }
 
     #[test]
+    fn esponenti_non_supportati() {
+        // Sottoinsieme dichiarato: 1e3 è JSON valido, ma questo lettore non lo legge.
+        assert!(leggi("1e3").is_err());
+    }
+
+    #[test]
     fn parola_sbagliata_da_errore() {
         assert!(leggi("tru").is_err());
         assert!(leggi("nulla").is_err());
@@ -4008,7 +4019,7 @@ mod tests {
 title: "Stringhe, array e oggetti",
 theory: `<p>Qui il parser diventa <strong>ricorsivo</strong>: un array contiene valori, e per leggere ogni valore <code>array</code> chiama <code>valore</code>, che a sua volta può chiamare <code>array</code> se trova un altro <code>[</code>. Così <code>[[1], [true]]</code> si legge senza scrivere niente di speciale.</p>
 <p><code>oggetto</code> è già scritto e ti fa da modello: salta la parentesi, gestisce il caso vuoto, poi in un <code>loop</code> legge un elemento e guarda cosa viene dopo. Una virgola vuol dire «continua», la parentesi di chiusura vuol dire «fine», qualsiasi altra cosa è un errore. Con <code>?</code> un errore in un valore annidato risale fino a <code>leggi</code>.</p>
-<p>Semplificazione: le stringhe non gestiscono le sequenze come <code>\\"</code> o <code>\\n</code>, che un parser completo dovrebbe trasformare.</p>`,
+<p>Semplificazioni: le stringhe non rifiutano i caratteri di controllo, come un a capo scritto direttamente, e non gestiscono le sequenze come <code>\\"</code> o <code>\\n</code>, che un parser completo dovrebbe trasformare.</p>`,
 task: `Scrivi <code>array</code>, sul modello di <code>oggetto</code>. Deve accettare array vuoti e annidati, e rifiutare una virgola mancante, una virgola finale e un array non chiuso.`,
 starter: JSON_ENUM + "\n\n" + JSON_BASE + JSON_NUMERO + JSON_STRINGA + R`
 

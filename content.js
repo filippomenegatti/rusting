@@ -163,8 +163,7 @@ fn main() {
 checks: [
  [/fn\s+area_rettangolo\s*\(\s*\w+\s*:\s*f64\s*,\s*\w+\s*:\s*f64\s*\)\s*->\s*f64/, "Firma di area_rettangolo", "Scrivi fn area_rettangolo(base: f64, altezza: f64) -> f64 { … }"],
  [/fn\s+e_pari\s*\(\s*\w+\s*:\s*i32\s*\)\s*->\s*bool/, "Firma di e_pari", "Scrivi fn e_pari(n: i32) -> bool { … }"],
- [/%\s*2\s*==\s*0|%\s*2\s*!=\s*0|%\s*2\s*==\s*1/, "Usa il resto della divisione", "Un numero è pari se n % 2 == 0."],
- [/fn\s+e_pari[^{]*\{[^}]*[^;\s]\s*\}/, "Ultima espressione senza ;", "Togli il punto e virgola dall'ultima riga, altrimenti la funzione non restituisce nulla."]
+ [/%\s*2\s*==\s*0|%\s*2\s*!=\s*0|%\s*2\s*==\s*1/, "Usa il resto della divisione", "Un numero è pari se n % 2 == 0."]
 ],
 out: `Area: 13.5
 10 è pari? true
@@ -215,9 +214,7 @@ solution: `fn main() {
 }`,
 checks: [
  [/for\s+\w+\s+in\s+\(?\s*1\s*\.\.(=\s*15|\s*16)/, "Ciclo for da 1 a 15", "Usa for n in 1..=15 (il = include l'ultimo numero)."],
- [/%\s*15\s*==\s*0|%\s*3\s*==\s*0\s*&&[^{]*%\s*5\s*==\s*0/, "Controlla prima il multiplo di 15", "L'ordine conta: verifica 15 prima di 3 e 5, altrimenti 15 stamperebbe solo Fizz."],
- [/else\s+if/, "Usa else if", "Concatena le condizioni con else if."],
- [/"FizzBuzz"[\s\S]*"Fizz"[\s\S]*"Buzz"/, "Stampa le tre parole", "Servono le stringhe \"FizzBuzz\", \"Fizz\" e \"Buzz\"."]
+ [/(?=[\s\S]*"FizzBuzz")(?=[\s\S]*"Fizz")(?=[\s\S]*"Buzz")/, "Stampa le tre parole", "Servono le stringhe \"FizzBuzz\", \"Fizz\" e \"Buzz\". Attenzione all'ordine: controlla il multiplo di 15 prima di 3 e 5."]
 ],
 out: `1
 2
@@ -240,7 +237,9 @@ id: "ownership", title: "Ownership e prestiti", short: "move, clone, & e &mut",
 theory: `<p>L'ownership è l'idea che rende Rust unico: gestisce la memoria senza garbage collector e senza <code>free</code> manuale. Tre regole:</p>
 <ul><li>ogni valore ha un solo <strong>proprietario</strong>;</li><li>il proprietario può cambiare, ma ce n'è sempre uno solo alla volta;</li><li>quando il proprietario esce dal suo blocco, il valore viene liberato.</li></ul>
 <p>Con <code>let b = a;</code> una <code>String</code> viene <strong>spostata</strong> (move): da lì in poi <code>a</code> non è più utilizzabile. Lo stesso succede quando la passi a una funzione. I tipi semplici come gli interi vengono invece copiati. Per una copia esplicita c'è <code>.clone()</code>.</p>
-<p>Spesso vuoi solo <strong>prestare</strong> un valore: <code>&amp;s</code> è un riferimento in sola lettura (puoi averne quanti vuoi), <code>&amp;mut s</code> permette di modificarlo (uno alla volta, e il valore stesso deve essere <code>mut</code>). Il compilatore che controlla queste regole si chiama <em>borrow checker</em>.</p>`,
+<p>Spesso vuoi solo <strong>prestare</strong> un valore: <code>&amp;s</code> è un riferimento in sola lettura (puoi averne quanti vuoi), <code>&amp;mut s</code> permette di modificarlo (uno alla volta, e il valore stesso deve essere <code>mut</code>). Il compilatore che controlla queste regole si chiama <em>borrow checker</em>.</p>
+<p>Un prestito dura fino al suo <strong>ultimo utilizzo</strong>, non per forza fino alla fine del blocco: un prestito condiviso e uno mutabile possono stare nello stesso blocco, purché non si sovrappongano.</p>
+<p>L'esempio usa <code>&amp;String</code> per mostrare il prestito di una <code>String</code>. Quando una funzione deve solo leggere un testo, però, è meglio <code>&amp;str</code>: accetta sia una <code>String</code> prestata sia un letterale come <code>"ciao"</code>. Nell'esercizio userai questa forma.</p>`,
 example: `fn lunghezza(s: &String) -> usize {
     s.len()
 }
@@ -491,7 +490,7 @@ Verde dura 45 secondi
 {
 id: "collezioni", title: "Vec, String e HashMap", short: "le collezioni principali",
 theory: `<p><code>Vec&lt;T&gt;</code> è una lista che cresce: si crea con <code>vec![1, 2, 3]</code> o <code>Vec::new()</code>, si allunga con <code>push</code>, e <code>v.get(i)</code> restituisce un <code>Option</code> invece di andare in crash. Per scorrerla senza consumarla: <code>for x in &amp;v</code>.</p>
-<p>Esistono due tipi di testo: <code>String</code>, che possiedi e puoi modificare (<code>push_str</code>), e <code>&amp;str</code>, una vista in sola lettura su un testo. I letterali tra virgolette sono <code>&amp;str</code>.</p>
+<p>Esistono due tipi di testo: <code>String</code>, che possiedi e puoi modificare (<code>push_str</code>), e <code>&amp;str</code>, una vista in sola lettura su un testo. I letterali tra virgolette sono <code>&amp;str</code>. Su entrambi <code>len()</code> restituisce la lunghezza in <em>byte</em>, non in caratteri: <code>"è".len()</code> vale 2.</p>
 <p><code>HashMap&lt;K, V&gt;</code> associa chiavi a valori; va importata con <code>use std::collections::HashMap;</code>. Il metodo <code>entry(k).or_insert(0)</code> restituisce un riferimento al valore, creandolo se manca: perfetto per contare.</p>`,
 example: `use std::collections::HashMap;
 
@@ -556,7 +555,7 @@ Frutti diversi: 3`
 {
 id: "errori", title: "Gestione degli errori", short: "Result, match e l'operatore ?",
 theory: `<p>Gli errori irrecuperabili usano <code>panic!</code>, che ferma il programma. Per tutto il resto c'è <code>Result&lt;T, E&gt;</code>, con due varianti: <code>Ok(valore)</code> ed <code>Err(errore)</code>. Come per <code>Option</code>, il compilatore ti obbliga a guardare entrambi i casi.</p>
-<p><code>.unwrap()</code> estrae il valore o va in panic: comodo negli esempi, da evitare nel codice vero. <code>.expect("messaggio")</code> fa lo stesso con un messaggio tuo.</p>
+<p><code>.unwrap()</code> estrae il valore o va in panic: comodo negli esempi, da evitare nel codice vero. <code>.expect("messaggio")</code> fa lo stesso con un messaggio tuo. Usali solo quando l'errore è davvero impossibile; se l'errore è recuperabile, gestiscilo con <code>match</code> o propagalo con <code>?</code>.</p>
 <p>Dentro una funzione che restituisce <code>Result</code>, l'operatore <code>?</code> dopo un'espressione significa: se è <code>Err</code>, restituisci subito quell'errore; se è <code>Ok</code>, prendi il valore e continua. Rende la propagazione degli errori di una riga.</p>`,
 example: `use std::num::ParseIntError;
 
@@ -626,7 +625,7 @@ checks: [
  [/if\s+(importo\s*>\s*saldo|saldo\s*<\s*importo)/, "Controlla se il saldo basta", "if importo > saldo { … }"],
  [/Err\s*\(\s*format!/, "Restituisce Err con un messaggio", "Err(format!(\"Saldo insufficiente: mancano {}\", importo - saldo))"],
  [/Ok\s*\(\s*saldo\s*-\s*importo\s*\)/, "Restituisce Ok(saldo - importo)", "Nel caso valido: Ok(saldo - importo)."],
- [/preleva\s*\([^)]*\)\s*\?[\s\S]*preleva\s*\(/, "Usa ? nel primo prelievo", "let dopo_primo = preleva(saldo, a)?; poi il secondo prelievo."]
+ [/preleva\s*\([^()]*\)\s*\?/, "Usa ? nel primo prelievo", "let dopo_primo = preleva(saldo, a)?; poi il secondo prelievo."]
 ],
 out: `Restano 20
 Errore: Saldo insufficiente: mancano 20`
@@ -761,6 +760,7 @@ area = 3.14`
 id: "iteratori", title: "Iteratori e closure", short: "map, filter, collect",
 theory: `<p>Una <strong>closure</strong> è una funzione anonima scritta in linea: <code>|x| x * 2</code>. Può usare le variabili intorno a sé.</p>
 <p>Gli iteratori trasformano sequenze passo dopo passo: <code>.iter()</code> crea un iteratore che presta gli elementi, <code>.map(f)</code> trasforma ognuno, <code>.filter(f)</code> tiene quelli che soddisfano una condizione, <code>.enumerate()</code> aggiunge l'indice. Alla fine un metodo <em>consumatore</em> produce il risultato: <code>.sum()</code>, <code>.count()</code>, o <code>.collect()</code> per costruire un <code>Vec</code>.</p>
+<p>Ci sono tre modi per iterare una collezione: <code>.iter()</code> presta gli elementi (<code>&amp;T</code>), <code>.iter_mut()</code> li presta in modo mutabile (<code>&amp;mut T</code>), <code>.into_iter()</code> consuma la collezione e restituisce gli elementi per valore.</p>
 <p>Gli iteratori sono <em>lazy</em>: senza un consumatore finale non fanno nulla. E il compilatore li ottimizza fino a renderli veloci quanto un ciclo scritto a mano.</p>`,
 example: `fn main() {
     let numeri = vec![1, 2, 3, 4, 5, 6];
@@ -982,7 +982,8 @@ steps: [
 {
 title: "L'articolo",
 theory: `<p>Ogni articolo ha un nome, un prezzo unitario e una quantità. Usiamo <code>String</code> per il nome (lo possediamo), <code>f64</code> per il prezzo e <code>u32</code> per la quantità, che non può essere negativa.</p>
-<p>Per moltiplicare prezzo e quantità bisogna convertire: <code>self.quantita as f64</code>.</p>`,
+<p>Per moltiplicare prezzo e quantità bisogna convertire: <code>self.quantita as f64</code>.</p>
+<p>Una nota da tenere a mente: <code>f64</code> va bene per questo esercizio, ma non rappresenta esattamente i decimali (<code>0.1 + 0.2</code> non fa esattamente <code>0.3</code>). Nei programmi veri gli importi si salvano come interi in centesimi (<code>u64</code>) o con un tipo decimale apposito.</p>`,
 task: `Dichiara i campi di <code>Articolo</code> e completa il metodo <code>totale</code>.`,
 starter: `struct Articolo {
     // TODO: campi nome: String, prezzo: f64, quantita: u32

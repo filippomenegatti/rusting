@@ -1,5 +1,17 @@
-const fs=require('fs');
-const c=fs.readFileSync('content.js','utf8').replace(/if \(typeof module[^\n]*\n?/,'');
-const outs=fs.readFileSync('outs.json','utf8');
-const src=fs.readFileSync('index.src.html','utf8');
-fs.writeFileSync('index.html',src.replace('/*DATA*/',()=>c+'\nconst OUTS='+outs.replace(/</g,'\\u003c')+';\n'));
+// Genera index.html da index.src.html inserendo verify.js, content.js e outs.json.
+//   node build.js          scrive index.html
+//   node build.js --check  esce con codice 1 se index.html non è aggiornato
+const fs = require("fs");
+const mod = f => fs.readFileSync(f, "utf8").replace(/\nif \(typeof module[^\n]*\n?/, "\n");
+const outs = fs.readFileSync("outs.json", "utf8").trim().replace(/</g, "\\u003c");
+const data = mod("verify.js") + "\n" + mod("content.js") + "\nconst OUTS = " + outs + ";\n";
+const html = fs.readFileSync("index.src.html", "utf8").replace("/*DATA*/", () => data);
+
+if (process.argv.includes("--check")) {
+  const cur = fs.existsSync("index.html") ? fs.readFileSync("index.html", "utf8") : "";
+  if (cur !== html) { console.error("index.html non è aggiornato: esegui node build.js"); process.exitCode = 1; }
+  else console.log("index.html è aggiornato");
+} else {
+  fs.writeFileSync("index.html", html);
+  console.log("index.html generato");
+}

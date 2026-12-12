@@ -1,20 +1,65 @@
-const fs=require('fs'),cp=require('child_process');
-const {LESSONS,PROJECTS}=require('./content.js');
-const strip=c=>c.replace(/"(?:\\.|[^"\\])*"|\/\/[^\n]*/g,m=>m[0]=='"'?m:'');
-const items=[...LESSONS.map(l=>({...l,key:l.id})),...PROJECTS.flatMap(p=>p.steps.map((s,i)=>({...s,key:p.id+'-'+(i+1)})))];
-const outs={};
-for(const it of items){
-  const d=require('os').tmpdir()+'/rust-scrivendo/'+it.key; fs.mkdirSync(d,{recursive:true});
-  fs.writeFileSync(d+'/m.rs',it.solution);
-  try{cp.execSync(`rustc --edition 2021 -o ${d}/m ${d}/m.rs 2>&1`)}catch(e){console.log('COMPILE FAIL',it.key,e.stdout+'');continue}
-  const o=cp.execSync(d+'/m').toString().replace(/\n$/,'');
-  outs[it.key]=o;
-  if(it.out && it.out!==o) console.log('OUT MISMATCH',it.key,JSON.stringify(o),JSON.stringify(it.out));
-  if(!it.out) console.log('OUT for',it.key,'\n'+o);
-  const sc=strip(it.solution), st=strip(it.starter);
-  it.checks.forEach(([re,l])=>{ if(!re.test(sc)) console.log('SOL FAILS',it.key,l); });
-  if(it.checks.every(([re])=>re.test(st))) console.log('STARTER PASSES ALL',it.key);
-  fs.writeFileSync(d+'/s.rs',it.starter);
-  try{cp.execSync(`rustc --edition 2021 -o ${d}/s ${d}/s.rs 2>&1`); console.log('starter compiles',it.key)}catch(e){}
+// Compila con rustc ogni soluzione, codice iniziale e caso di prova, e controlla che
+// il motore di verifica (verify.js) dia l'esito giusto. Esce con codice 1 se qualcosa fallisce.
+//   node test.js               verifica tutto
+//   node test.js --write-outs  rigenera outs.json (solo se tutti i controlli passano)
+const fs = require("fs"), cp = require("child_process"), os = require("os"), path = require("path");
+const { LESSONS, PROJECTS } = require("./content.js");
+const V = require("./verify.js");
+const FIXTURES = require("./fixtures.js");
+
+const WRITE = process.argv.includes("--write-outs");
+const savedOuts = fs.existsSync("outs.json") ? JSON.parse(fs.readFileSync("outs.json", "utf8")) : {};
+const items = [
+  ...LESSONS.map(l => ({ ...l, key: l.id })),
+  ...PROJECTS.flatMap(p => p.steps.map((s, i) => ({ ...s, key: p.id + "-" + (i + 1) }))),
+];
+const byKey = Object.fromEntries(items.map(i => [i.key, i]));
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "rusting-"));
+let failures = 0, n = 0;
+const fail = (...a) => { failures++; console.error("FAIL", ...a); };
+
+function run(code) {
+  const d = path.join(tmp, "p" + n++);
+  fs.mkdirSync(d);
+  fs.writeFileSync(path.join(d, "main.rs"), code);
+  const c = cp.spawnSync("rustc", ["--edition", V.EDITION, "-A", "warnings", "-o", path.join(d, "main"), path.join(d, "main.rs")], { encoding: "utf8", timeout: 60000 });
+  if (c.error) throw new Error("rustc non disponibile o in timeout: " + c.error.message);
+  if (c.status !== 0) return { status: "compile_error", stderr: c.stderr };
+  const r = cp.spawnSync(path.join(d, "main"), [], { encoding: "utf8", timeout: 5000 });
+  if (r.error || r.status !== 0) return { status: "runtime_error", stdout: r.stdout || "", stderr: (r.stderr || "") + (r.error ? r.error.message : "") };
+  return { status: "ok", stdout: r.stdout };
 }
-fs.writeFileSync('outs.json',JSON.stringify(outs,null,1));
+
+const outs = {};
+for (const it of items) {
+  const sol = run(it.solution);
+  if (sol.status !== "ok") { fail(it.key, "la soluzione non compila o va in errore:\n" + (sol.stderr || "")); continue; }
+  outs[it.key] = V.norm(sol.stdout);
+  const expected = it.out || (WRITE ? outs[it.key] : savedOuts[it.key]);
+  if (expected === undefined) { fail(it.key, "manca l'output atteso: esegui node test.js --write-outs"); continue; }
+  if (V.norm(expected) !== outs[it.key]) fail(it.key, "l'output della soluzione non coincide con quello atteso");
+  const vs = V.verdict(it, expected, it.solution, sol);
+  if (!vs.done) fail(it.key, "la soluzione non supera la verifica:", vs.kind, it.checks.filter((c, i) => !vs.goals[i]).map(c => c[1]));
+  const vst = V.verdict(it, expected, it.starter, run(it.starter));
+  if (vst.done) fail(it.key, "il codice iniziale supera già la verifica");
+}
+
+const seen = new Set();
+for (const f of FIXTURES) {
+  const it = byKey[f.key];
+  if (!it) { fail("caso di prova con chiave sconosciuta:", f.key); continue; }
+  const v = V.verdict(it, it.out || outs[f.key], f.code, run(f.code));
+  seen.add(v.kind);
+  if (v.done !== f.pass) fail(f.key, `caso "${f.why}": atteso ${f.pass ? "accettato" : "rifiutato"}, ottenuto ${v.kind}`);
+}
+
+const shapes = ["compile", "runtime", "output", "goals", "ok"];
+for (const s of shapes) if (!seen.has(s)) fail("nessun caso di prova copre l'esito", s);
+
+if (WRITE) {
+  if (failures) console.error("outs.json non aggiornato perché ci sono errori");
+  else fs.writeFileSync("outs.json", JSON.stringify(outs, null, 1) + "\n");
+}
+fs.rmSync(tmp, { recursive: true, force: true });
+console.log(failures ? `${failures} errori` : `OK: ${items.length} esercizi e ${FIXTURES.length} casi di prova`);
+process.exitCode = failures ? 1 : 0;

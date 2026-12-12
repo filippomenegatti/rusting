@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Rust, scrivendo</title>
-<meta name="claude:search" content="Corso interattivo di Rust in italiano: dodici lezioni sulle basi e tre progetti guidati in cui scrivi il codice in un editor con evidenziazione, lo verifichi con controlli automatici e vedi il risultato. Banda color ruggine con un granchio, editor scuro e pannello di verifica. Simile a un tutorial interattivo o a un playground di programmazione.">
+<meta name="claude:search" content="Corso interattivo di Rust in italiano: dodici lezioni sulle basi e tre progetti guidati in cui scrivi il codice in un editor con evidenziazione, lo compili ed esegui sul Rust Playground con il pulsante Verifica e confronti l'output con quello atteso. Banda color ruggine con un granchio, editor scuro e pannello di verifica. Simile a un tutorial interattivo o a un playground di programmazione.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Alfa+Slab+One&family=Fira+Sans:ital,wght@0,400;0,500;0,600;1,400&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
 <style>
@@ -88,15 +88,20 @@ pre.code{background:var(--code);color:var(--codeink);border-radius:12px;padding:
 .win{background:var(--okbg);border-radius:10px;padding:14px;margin-top:14px;color:var(--ink)}
 .win strong{color:var(--ok)}
 .term{background:var(--code);color:var(--codeink);border-radius:10px;padding:12px 14px;margin:10px 0 0;font-size:14px;line-height:1.5;overflow-x:auto;white-space:pre}
-.term:before{content:"$ cargo run";display:block;color:#8c7f79;margin-bottom:6px}
+.term:before{content:attr(data-l);display:block;color:#8c7f79;margin-bottom:6px;font-family:"Fira Sans",sans-serif;font-size:13.5px}
+.term.mine{box-shadow:0 0 0 2px var(--ok) inset}
 .note{font-size:14px;color:var(--mute);margin:12px 0 0}
-.tutor{margin-top:16px;border-top:1px solid var(--line);padding-top:14px}
-.tutor label{font-size:14.5px;color:var(--mute);display:block;margin-bottom:6px}
-.tutor input{width:100%;font:16px "Fira Sans",sans-serif;min-height:44px;padding:0 12px;border-radius:9px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);margin-bottom:10px}
-.tres{margin-top:12px;font-size:15.5px}
+.panel h4{font:600 14.5px/1.3 "Fira Sans",sans-serif;color:var(--mute);margin:16px 0 8px}
+.panel p{margin:8px 0}
+.warn{background:light-dark(#fff4e5,#33240f);border-radius:10px;padding:12px 14px;font-size:15px}
+.wait{animation:pulse 1.4s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.45}}
+.io{display:flex;gap:8px;padding:0 10px}
+.io button{flex:1;justify-content:center}
+.iomsg{font-size:13.5px;color:var(--mute);margin:8px 10px 0;line-height:1.4}
 .badge{display:inline-block;padding:3px 10px;border-radius:20px;font-size:13.5px;font-weight:600;margin-right:6px}
 .badge.ok{background:var(--ok);color:#fff}.badge.no{background:var(--bad);color:#fff}
-.errs{background:var(--code);color:#ffb4a8;border-radius:10px;padding:10px 14px;font-size:13.5px;white-space:pre-wrap;margin:10px 0 0;overflow-x:auto}
+.errs{background:var(--code);color:#ffb4a8;border-radius:10px;padding:10px 14px;font-size:13px;line-height:1.45;white-space:pre;margin:10px 0 0;overflow-x:auto}
 
 .steps{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px;margin:22px 0 4px}
 .steps button{flex-direction:column;align-items:flex-start;justify-content:center;gap:4px;padding:10px 12px;height:auto;min-height:64px;text-align:left;border-radius:10px;line-height:1.25}
@@ -120,7 +125,7 @@ pre.code{background:var(--code);color:var(--codeink);border-radius:12px;padding:
  .steps{grid-auto-flow:row;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
 }
 @media (max-width:600px){.ed pre,.ed textarea,pre.code{font-size:13.5px}.ed textarea{font-size:16px;line-height:1.6}.ed pre{font-size:16px}.hd svg{width:72px;height:48px}}
-@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 </head>
 <body>
@@ -155,6 +160,47 @@ pre.code{background:var(--code);color:var(--codeink);border-radius:12px;padding:
  <main id="main"><p>Caricamento…</p></main>
 </div>
 <script>
+// Logica di verifica condivisa tra l'app (index.html) e i test (test.js).
+// Un esercizio è superato solo se il codice compila, l'output coincide con quello
+// atteso e gli obiettivi didattici (le regex in content.js) sono rispettati.
+const Verify = (() => {
+  const EDITION = "2024";
+
+  // Toglie i commenti // e /* */ lasciando intatte le stringhe.
+  const strip = c => c.replace(/"(?:\\.|[^"\\])*"|\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, m => m[0] == '"' ? m : "");
+
+  // Normalizza l'output: fine riga Unix, niente spazi a fine riga né righe vuote finali.
+  const norm = s => String(s ?? "").replace(/\r\n/g, "\n").split("\n").map(l => l.replace(/\s+$/, "")).join("\n").replace(/\n+$/, "");
+
+  // Toglie dalle diagnostiche le righe di avanzamento di Cargo.
+  const cleanErr = s => String(s ?? "").split("\n").filter(l => !/^\s*(Compiling|Finished|Running) /.test(l)).join("\n").trim();
+
+  const goals = (it, code) => { const c = strip(code); return it.checks.map(ch => ch[0].test(c)); };
+
+  // Converte la risposta di play.rust-lang.org/execute in un esito di esecuzione.
+  function fromPlayground(r) {
+    if (r.success) return { status: "ok", stdout: r.stdout };
+    if (/error: could not compile/.test(r.stderr)) return { status: "compile_error", stderr: cleanErr(r.stderr) };
+    return { status: "runtime_error", stdout: r.stdout, stderr: cleanErr(r.stderr), detail: r.exitDetail };
+  }
+
+  // run: { status: "ok", stdout } | { status: "compile_error", stderr }
+  //    | { status: "runtime_error", stdout, stderr } | { status: "unavailable", reason } | null
+  function verdict(it, expected, code, run) {
+    const g = goals(it, code), goalsOk = g.every(Boolean);
+    const base = { goals: g, goalsOk, done: false };
+    if (!run || run.status == "unavailable") return { ...base, kind: "preliminare" };
+    if (run.status == "compile_error") return { ...base, kind: "compile" };
+    if (run.status == "runtime_error") return { ...base, kind: "runtime" };
+    const outputOk = norm(run.stdout) == norm(expected);
+    if (!outputOk) return { ...base, kind: "output" };
+    return { ...base, kind: goalsOk ? "ok" : "goals", done: goalsOk };
+  }
+
+  return { EDITION, strip, norm, cleanErr, goals, fromPlayground, verdict };
+})();
+
+
 const LESSONS = [
 {
 id: "ciao", title: "Ciao, mondo", short: "main, println! e commenti",
@@ -320,8 +366,7 @@ fn main() {
 checks: [
  [/fn\s+area_rettangolo\s*\(\s*\w+\s*:\s*f64\s*,\s*\w+\s*:\s*f64\s*\)\s*->\s*f64/, "Firma di area_rettangolo", "Scrivi fn area_rettangolo(base: f64, altezza: f64) -> f64 { … }"],
  [/fn\s+e_pari\s*\(\s*\w+\s*:\s*i32\s*\)\s*->\s*bool/, "Firma di e_pari", "Scrivi fn e_pari(n: i32) -> bool { … }"],
- [/%\s*2\s*==\s*0|%\s*2\s*!=\s*0|%\s*2\s*==\s*1/, "Usa il resto della divisione", "Un numero è pari se n % 2 == 0."],
- [/fn\s+e_pari[^{]*\{[^}]*[^;\s]\s*\}/, "Ultima espressione senza ;", "Togli il punto e virgola dall'ultima riga, altrimenti la funzione non restituisce nulla."]
+ [/%\s*2\s*==\s*0|%\s*2\s*!=\s*0|%\s*2\s*==\s*1/, "Usa il resto della divisione", "Un numero è pari se n % 2 == 0."]
 ],
 out: `Area: 13.5
 10 è pari? true
@@ -372,9 +417,7 @@ solution: `fn main() {
 }`,
 checks: [
  [/for\s+\w+\s+in\s+\(?\s*1\s*\.\.(=\s*15|\s*16)/, "Ciclo for da 1 a 15", "Usa for n in 1..=15 (il = include l'ultimo numero)."],
- [/%\s*15\s*==\s*0|%\s*3\s*==\s*0\s*&&[^{]*%\s*5\s*==\s*0/, "Controlla prima il multiplo di 15", "L'ordine conta: verifica 15 prima di 3 e 5, altrimenti 15 stamperebbe solo Fizz."],
- [/else\s+if/, "Usa else if", "Concatena le condizioni con else if."],
- [/"FizzBuzz"[\s\S]*"Fizz"[\s\S]*"Buzz"/, "Stampa le tre parole", "Servono le stringhe \"FizzBuzz\", \"Fizz\" e \"Buzz\"."]
+ [/(?=[\s\S]*"FizzBuzz")(?=[\s\S]*"Fizz")(?=[\s\S]*"Buzz")/, "Stampa le tre parole", "Servono le stringhe \"FizzBuzz\", \"Fizz\" e \"Buzz\". Attenzione all'ordine: controlla il multiplo di 15 prima di 3 e 5."]
 ],
 out: `1
 2
@@ -397,7 +440,9 @@ id: "ownership", title: "Ownership e prestiti", short: "move, clone, & e &mut",
 theory: `<p>L'ownership è l'idea che rende Rust unico: gestisce la memoria senza garbage collector e senza <code>free</code> manuale. Tre regole:</p>
 <ul><li>ogni valore ha un solo <strong>proprietario</strong>;</li><li>il proprietario può cambiare, ma ce n'è sempre uno solo alla volta;</li><li>quando il proprietario esce dal suo blocco, il valore viene liberato.</li></ul>
 <p>Con <code>let b = a;</code> una <code>String</code> viene <strong>spostata</strong> (move): da lì in poi <code>a</code> non è più utilizzabile. Lo stesso succede quando la passi a una funzione. I tipi semplici come gli interi vengono invece copiati. Per una copia esplicita c'è <code>.clone()</code>.</p>
-<p>Spesso vuoi solo <strong>prestare</strong> un valore: <code>&amp;s</code> è un riferimento in sola lettura (puoi averne quanti vuoi), <code>&amp;mut s</code> permette di modificarlo (uno alla volta, e il valore stesso deve essere <code>mut</code>). Il compilatore che controlla queste regole si chiama <em>borrow checker</em>.</p>`,
+<p>Spesso vuoi solo <strong>prestare</strong> un valore: <code>&amp;s</code> è un riferimento in sola lettura (puoi averne quanti vuoi), <code>&amp;mut s</code> permette di modificarlo (uno alla volta, e il valore stesso deve essere <code>mut</code>). Il compilatore che controlla queste regole si chiama <em>borrow checker</em>.</p>
+<p>Un prestito dura fino al suo <strong>ultimo utilizzo</strong>, non per forza fino alla fine del blocco: un prestito condiviso e uno mutabile possono stare nello stesso blocco, purché non si sovrappongano.</p>
+<p>L'esempio usa <code>&amp;String</code> per mostrare il prestito di una <code>String</code>. Quando una funzione deve solo leggere un testo, però, è meglio <code>&amp;str</code>: accetta sia una <code>String</code> prestata sia un letterale come <code>"ciao"</code>. Nell'esercizio userai questa forma.</p>`,
 example: `fn lunghezza(s: &String) -> usize {
     s.len()
 }
@@ -648,7 +693,7 @@ Verde dura 45 secondi
 {
 id: "collezioni", title: "Vec, String e HashMap", short: "le collezioni principali",
 theory: `<p><code>Vec&lt;T&gt;</code> è una lista che cresce: si crea con <code>vec![1, 2, 3]</code> o <code>Vec::new()</code>, si allunga con <code>push</code>, e <code>v.get(i)</code> restituisce un <code>Option</code> invece di andare in crash. Per scorrerla senza consumarla: <code>for x in &amp;v</code>.</p>
-<p>Esistono due tipi di testo: <code>String</code>, che possiedi e puoi modificare (<code>push_str</code>), e <code>&amp;str</code>, una vista in sola lettura su un testo. I letterali tra virgolette sono <code>&amp;str</code>.</p>
+<p>Esistono due tipi di testo: <code>String</code>, che possiedi e puoi modificare (<code>push_str</code>), e <code>&amp;str</code>, una vista in sola lettura su un testo. I letterali tra virgolette sono <code>&amp;str</code>. Su entrambi <code>len()</code> restituisce la lunghezza in <em>byte</em>, non in caratteri: <code>"è".len()</code> vale 2.</p>
 <p><code>HashMap&lt;K, V&gt;</code> associa chiavi a valori; va importata con <code>use std::collections::HashMap;</code>. Il metodo <code>entry(k).or_insert(0)</code> restituisce un riferimento al valore, creandolo se manca: perfetto per contare.</p>`,
 example: `use std::collections::HashMap;
 
@@ -713,7 +758,7 @@ Frutti diversi: 3`
 {
 id: "errori", title: "Gestione degli errori", short: "Result, match e l'operatore ?",
 theory: `<p>Gli errori irrecuperabili usano <code>panic!</code>, che ferma il programma. Per tutto il resto c'è <code>Result&lt;T, E&gt;</code>, con due varianti: <code>Ok(valore)</code> ed <code>Err(errore)</code>. Come per <code>Option</code>, il compilatore ti obbliga a guardare entrambi i casi.</p>
-<p><code>.unwrap()</code> estrae il valore o va in panic: comodo negli esempi, da evitare nel codice vero. <code>.expect("messaggio")</code> fa lo stesso con un messaggio tuo.</p>
+<p><code>.unwrap()</code> estrae il valore o va in panic: comodo negli esempi, da evitare nel codice vero. <code>.expect("messaggio")</code> fa lo stesso con un messaggio tuo. Usali solo quando l'errore è davvero impossibile; se l'errore è recuperabile, gestiscilo con <code>match</code> o propagalo con <code>?</code>.</p>
 <p>Dentro una funzione che restituisce <code>Result</code>, l'operatore <code>?</code> dopo un'espressione significa: se è <code>Err</code>, restituisci subito quell'errore; se è <code>Ok</code>, prendi il valore e continua. Rende la propagazione degli errori di una riga.</p>`,
 example: `use std::num::ParseIntError;
 
@@ -783,7 +828,7 @@ checks: [
  [/if\s+(importo\s*>\s*saldo|saldo\s*<\s*importo)/, "Controlla se il saldo basta", "if importo > saldo { … }"],
  [/Err\s*\(\s*format!/, "Restituisce Err con un messaggio", "Err(format!(\"Saldo insufficiente: mancano {}\", importo - saldo))"],
  [/Ok\s*\(\s*saldo\s*-\s*importo\s*\)/, "Restituisce Ok(saldo - importo)", "Nel caso valido: Ok(saldo - importo)."],
- [/preleva\s*\([^)]*\)\s*\?[\s\S]*preleva\s*\(/, "Usa ? nel primo prelievo", "let dopo_primo = preleva(saldo, a)?; poi il secondo prelievo."]
+ [/preleva\s*\([^()]*\)\s*\?/, "Usa ? nel primo prelievo", "let dopo_primo = preleva(saldo, a)?; poi il secondo prelievo."]
 ],
 out: `Restano 20
 Errore: Saldo insufficiente: mancano 20`
@@ -918,6 +963,7 @@ area = 3.14`
 id: "iteratori", title: "Iteratori e closure", short: "map, filter, collect",
 theory: `<p>Una <strong>closure</strong> è una funzione anonima scritta in linea: <code>|x| x * 2</code>. Può usare le variabili intorno a sé.</p>
 <p>Gli iteratori trasformano sequenze passo dopo passo: <code>.iter()</code> crea un iteratore che presta gli elementi, <code>.map(f)</code> trasforma ognuno, <code>.filter(f)</code> tiene quelli che soddisfano una condizione, <code>.enumerate()</code> aggiunge l'indice. Alla fine un metodo <em>consumatore</em> produce il risultato: <code>.sum()</code>, <code>.count()</code>, o <code>.collect()</code> per costruire un <code>Vec</code>.</p>
+<p>Ci sono tre modi per iterare una collezione: <code>.iter()</code> presta gli elementi (<code>&amp;T</code>), <code>.iter_mut()</code> li presta in modo mutabile (<code>&amp;mut T</code>), <code>.into_iter()</code> consuma la collezione e restituisce gli elementi per valore.</p>
 <p>Gli iteratori sono <em>lazy</em>: senza un consumatore finale non fanno nulla. E il compilatore li ottimizza fino a renderli veloci quanto un ciclo scritto a mano.</p>`,
 example: `fn main() {
     let numeri = vec![1, 2, 3, 4, 5, 6];
@@ -1139,7 +1185,8 @@ steps: [
 {
 title: "L'articolo",
 theory: `<p>Ogni articolo ha un nome, un prezzo unitario e una quantità. Usiamo <code>String</code> per il nome (lo possediamo), <code>f64</code> per il prezzo e <code>u32</code> per la quantità, che non può essere negativa.</p>
-<p>Per moltiplicare prezzo e quantità bisogna convertire: <code>self.quantita as f64</code>.</p>`,
+<p>Per moltiplicare prezzo e quantità bisogna convertire: <code>self.quantita as f64</code>.</p>
+<p>Una nota da tenere a mente: <code>f64</code> va bene per questo esercizio, ma non rappresenta esattamente i decimali (<code>0.1 + 0.2</code> non fa esattamente <code>0.3</code>). Nei programmi veri gli importi si salvano come interi in centesimi (<code>u64</code>) o con un tipo decimale apposito.</p>`,
 task: `Dichiara i campi di <code>Articolo</code> e completa il metodo <code>totale</code>.`,
 starter: `struct Articolo {
     // TODO: campi nome: String, prezzo: f64, quantita: u32
@@ -1742,7 +1789,7 @@ out: ""
 ];
 
 
-const OUTS={
+const OUTS = {
  "ciao": "Mi chiamo Ada\nImparo Rust da 1 giorno",
  "variabili": "Punti: 15\nDoppio: 84",
  "tipi": "Luca (classe 2): media 7.5",
@@ -1771,15 +1818,14 @@ const OUTS={
 
 {
 const KEY = "rust-scrivendo-v1";
+const PLAY_API = "https://play.rust-lang.org/execute";
 let S = { code: {}, done: {}, step: {} };
 try { const j = JSON.parse(localStorage.getItem(KEY) || "null"); if (j) S = Object.assign(S, j); } catch (e) {}
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
-let sample = null;
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const strip = c => c.replace(/"(?:\\.|[^"\\])*"|\/\/[^\n]*/g, m => m[0] == '"' ? m : "");
-const plain = h => { const d = document.createElement("div"); d.innerHTML = h; return d.textContent; };
-const play = c => "https://play.rust-lang.org/?version=stable&mode=debug&edition=2021&code=" + encodeURIComponent(c);
+const play = c => "https://play.rust-lang.org/?version=stable&mode=debug&edition=" + Verify.EDITION + "&code=" + encodeURIComponent(c);
+const term = (label, text, cls = "") => `<pre class="term ${cls}" data-l="${esc(label)}">${esc(text === "" ? "(nessun output)" : text)}</pre>`;
 
 PROJECTS.forEach(p => p.steps.forEach((s, i) => { if (!s.out) s.out = OUTS[p.id + "-" + (i + 1)]; }));
 const TOTAL = LESSONS.length + PROJECTS.reduce((a, p) => a + p.steps.length, 0);
@@ -1798,6 +1844,27 @@ function hl(src) {
     return m;
   });
   return out + esc(src.slice(last));
+}
+
+/* ---------- compilazione sul Rust Playground ---------- */
+// Esiti: ok, compile_error, runtime_error (colpa del codice) oppure unavailable (problema di rete o del servizio).
+async function runOnPlayground(code, signal) {
+  const timeout = new AbortController(), t = setTimeout(() => timeout.abort(), 25000);
+  const stop = () => timeout.abort();
+  signal.addEventListener("abort", stop);
+  try {
+    const r = await fetch(PLAY_API, {
+      method: "POST", headers: { "Content-Type": "application/json" }, signal: timeout.signal,
+      body: JSON.stringify({ channel: "stable", mode: "debug", edition: Verify.EDITION, crateType: "bin", tests: false, backtrace: false, code }),
+    });
+    if (!r.ok) return { status: "unavailable", reason: `Il Rust Playground ha risposto con un errore (${r.status}).` };
+    const j = await r.json();
+    if (typeof j.success != "boolean") return { status: "unavailable", reason: "La risposta del Rust Playground non è stata riconosciuta." };
+    return Verify.fromPlayground(j);
+  } catch (e) {
+    if (signal.aborted) return null;
+    return { status: "unavailable", reason: timeout.signal.aborted ? "Il Rust Playground non ha risposto entro 25 secondi." : "Non riesco a contattare il Rust Playground: controlla la connessione." };
+  } finally { clearTimeout(t); signal.removeEventListener("abort", stop); }
 }
 
 /* ---------- routing ---------- */
@@ -1820,20 +1887,54 @@ function go(kind, id) {
   if (location.hash.slice(1) == h) render(); else location.hash = h;
 }
 
-/* ---------- nav ---------- */
+/* ---------- nav e progressi ---------- */
 function projDone(p) { return p.steps.filter((s, i) => S.done[p.id + "-" + (i + 1)]).length; }
+let navMsg = "";
 function renderNav(r) {
   let h = "<h3>Le basi</h3>";
   h += LESSONS.map((l, i) => `<a href="#lezione-${l.id}" class="${r.kind == "l" && r.id == l.id ? "on" : ""}"><span class="dot ${S.done[l.id] ? "done" : ""}">${S.done[l.id] ? "✓" : i + 1}</span><span>${esc(l.title)}<small>${esc(l.short)}</small></span></a>`).join("");
   h += "<h3>Progetti guidati</h3>";
   h += PROJECTS.map(p => { const d = projDone(p), n = p.steps.length; return `<a href="#progetto-${p.id}" class="${r.kind == "p" && r.id == p.id ? "on" : ""}"><span class="dot ${d == n ? "done" : d ? "part" : ""}">${d == n ? "✓" : d + "/" + n}</span><span>${esc(p.title)}<small>${esc(p.uses)}</small></span></a>`; }).join("");
+  h += `<h3>I tuoi progressi</h3><div class="io"><button id="exp">Esporta</button><button id="imp">Importa</button><input type="file" id="impf" accept="application/json,.json" hidden></div>
+   <p class="iomsg" id="iomsg" aria-live="polite">${esc(navMsg || "Salvati in questo browser. Esporta un file per spostarli su un altro dispositivo.")}</p>`;
   $("#nav").innerHTML = h;
+  $("#exp").onclick = exportProgress;
+  $("#imp").onclick = () => $("#impf").click();
+  $("#impf").onchange = e => importProgress(e.target.files[0]);
   const done = Object.keys(S.done).filter(k => S.done[k] && items().some(x => x.key == k)).length;
   $("#progtxt").textContent = done + " di " + TOTAL + " esercizi completati";
   $("#progbar").style.width = (done / TOTAL * 100) + "%";
 }
+function exportProgress() {
+  const data = { app: "rusting", schema: 1, exported: new Date().toString(), code: S.code, done: S.done, step: S.step };
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 1)], { type: "application/json" }));
+  a.download = "rusting-progressi.json";
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+// Accetta solo file esportati da questa app, scartando chiavi e valori che non riconosce.
+function validProgress(j) {
+  if (!j || typeof j != "object" || j.app !== "rusting") throw new Error("Il file non è un'esportazione di questa app.");
+  if (j.schema !== 1) throw new Error("Versione del file non supportata.");
+  const keys = new Set(items().map(x => x.key)), out = { code: {}, done: {}, step: {} };
+  for (const [k, v] of Object.entries(j.code || {})) if (keys.has(k) && typeof v == "string" && v.length < 200000) out.code[k] = v;
+  for (const [k, v] of Object.entries(j.done || {})) if (keys.has(k) && v === 1) out.done[k] = 1;
+  for (const [k, v] of Object.entries(j.step || {})) { const p = PROJECTS.find(p => p.id == k); if (p && Number.isInteger(v) && v >= 0 && v < p.steps.length) out.step[k] = v; }
+  return out;
+}
+async function importProgress(file) {
+  if (!file) return;
+  try {
+    const next = validProgress(JSON.parse(await file.text()));
+    S = next; save();
+    navMsg = `Importati ${Object.keys(next.done).length} esercizi completati e ${Object.keys(next.code).length} codici salvati.`;
+  } catch (e) { navMsg = "Importazione non riuscita: " + (e instanceof SyntaxError ? "il file non è un JSON valido." : e.message); }
+  render();
+  navMsg = "";
+}
 
-/* ---------- views ---------- */
+/* ---------- viste ---------- */
 function codeBox(title, code) {
   return `<div class="box"><h3>${title}<span><button data-copy>Copia</button><a class="btn" href="${play(code)}" target="_blank" rel="noopener">Playground</a></span></h3><pre class="code">${hl(code)}</pre></div>`;
 }
@@ -1848,7 +1949,7 @@ function exerciseHTML(it, key) {
      <p class="hintk">Scorri il riquadro di lato per le righe lunghe. Tab inserisce 4 spazi. Premi Esc e poi Tab per uscire dall'editor.</p>
      <div class="edbar">
       <button class="pri" id="verify">Verifica</button>
-      <a class="btn" id="playlink" href="#" target="_blank" rel="noopener">Esegui nel Playground</a>
+      <a class="btn" id="playlink" href="#" target="_blank" rel="noopener">Apri nel Playground</a>
       <button id="sol">Mostra soluzione</button>
       <button id="reset">Ricomincia</button>
      </div>
@@ -1857,19 +1958,33 @@ function exerciseHTML(it, key) {
    </div>
   </section>`;
 }
-function panelHTML(it, res, key, next) {
-  const pass = res && res.every(Boolean);
-  let h = `<h3>${res ? (pass ? "Tutti i controlli superati" : "Controlli: " + res.filter(Boolean).length + " di " + res.length) : "Cosa deve fare il tuo codice"}</h3><ul class="checks">`;
-  h += it.checks.map((c, i) => {
-    const st = res ? (res[i] ? "done" : "x") : "";
-    return `<li><span class="dot ${st}">${res ? (res[i] ? "✓" : "!") : ""}</span><span>${esc(c[1])}${res && !res[i] ? `<em>${esc(c[2])}</em>` : ""}</span></li>`;
+function goalsHTML(it, g) {
+  return `<h4>Obiettivi dell'esercizio</h4><ul class="checks">` + it.checks.map((c, i) => {
+    const st = g ? (g[i] ? "done" : "x") : "";
+    return `<li><span class="dot ${st}">${g ? (g[i] ? "✓" : "!") : ""}</span><span>${esc(c[1])}${g && !g[i] ? `<em>${esc(c[2])}</em>` : ""}</span></li>`;
   }).join("") + "</ul>";
-  if (pass) {
-    h += `<div class="win"><strong>Ottimo lavoro.</strong> Ecco cosa stampa il programma quando lo esegui:<pre class="term">${esc(it.out)}</pre>${next ? `<p style="margin:12px 0 0"><button class="pri" id="next">${esc(next.label)}</button></p>` : ""}</div>`;
+}
+const MINE = "$ cargo run · il tuo programma", EXP = "Output atteso";
+function panelHTML(it, st, next) {
+  if (st.phase == "idle") return `<h3>Cosa deve fare il tuo codice</h3>${goalsHTML(it, null)}${term(EXP, it.out)}
+    <p class="note">Verifica compila ed esegue il tuo codice sul Rust Playground ufficiale, poi confronta l'output con quello atteso e controlla gli obiettivi.</p>`;
+  if (st.phase == "running") return `<h3 class="wait">Compilo ed eseguo il tuo codice sul Rust Playground…</h3>${goalsHTML(it, null)}`;
+  const { v, run } = st;
+  const goals = goalsHTML(it, v.goals);
+  switch (v.kind) {
+    case "preliminare": return `<h3>Controllo preliminare: il codice non è stato compilato</h3>
+      <p class="warn">${esc(run ? run.reason : "")} Gli obiettivi qui sotto controllano solo la struttura del codice: l'esercizio verrà segnato come completato quando la compilazione andrà a buon fine.</p>
+      <p><button id="retry">Riprova</button></p>${goals}`;
+    case "compile": return `<h3><span class="badge no">Non compila</span></h3><p>Ecco cosa dice il compilatore Rust. Il numero dopo <code>main.rs:</code> è la riga dell'errore.</p>
+      <pre class="errs">${esc(run.stderr)}</pre>${goals}`;
+    case "runtime": return `<h3><span class="badge no">Errore durante l'esecuzione</span></h3><p>Il codice compila, ma il programma si interrompe mentre gira.</p>
+      <pre class="errs">${esc(run.stderr || run.detail || "")}</pre>${run.stdout ? term("Output prima dell'errore", run.stdout) : ""}${goals}`;
+    case "output": return `<h3><span class="badge ok">Compila</span><span class="badge no">Output diverso</span></h3><p>Il programma gira, ma non stampa quello che l'esercizio chiede. Confronta le due versioni:</p>
+      ${term(MINE, Verify.norm(run.stdout), "mine")}${term(EXP, it.out)}${goals}`;
+    case "goals": return `<h3><span class="badge ok">Compila</span><span class="badge ok">Output corretto</span></h3><p>Il programma funziona, ma l'esercizio chiede di arrivarci in un modo preciso: guarda l'obiettivo che manca.</p>${goals}`;
+    case "ok": return `<div class="win"><strong>Esercizio superato.</strong> Il tuo codice compila, stampa l'output atteso e rispetta gli obiettivi.${term(MINE, Verify.norm(run.stdout), "mine")}
+      ${next ? `<p style="margin:12px 0 0"><button class="pri" id="next">${esc(next.label)}</button></p>` : ""}</div>${goals}`;
   }
-  h += `<p class="note">La verifica controlla la struttura del codice. Per compilarlo davvero usa il Playground ufficiale di Rust${sample ? " o chiedi al tutor" : ""}.</p>`;
-  if (sample) h += `<div class="tutor"><label for="q">Domanda per il tutor (facoltativa)</label><input id="q" placeholder="Es. perché serve la &amp; qui?"><button id="ask">Chiedi al tutor</button><div class="tres" id="tres"></div></div>`;
-  return h;
 }
 
 function lessonView(id) {
@@ -1896,7 +2011,7 @@ function projectView(id) {
   $("#main").innerHTML = `<p class="crumb">Progetto guidato ${pi + 1} di ${PROJECTS.length}</p>
    <h1>${esc(p.title)}</h1>
    <div class="hero"><div><p class="lead">${esc(p.intro)}</p><p class="uses">Userai: ${esc(p.uses)}</p></div>
-    <div><p class="uses">Il risultato finale</p><pre class="term">${esc(last.out)}</pre></div></div>
+    <div>${term("Il risultato finale", last.out)}</div></div>
    <div class="steps" role="tablist">${p.steps.map((s, k) => `<button role="tab" aria-selected="${k == si}" data-step="${k}" class="${k == si ? "on" : ""} ${S.done[id + "-" + (k + 1)] ? "done" : ""}"><b>Passo ${k + 1}${S.done[id + "-" + (k + 1)] ? " · fatto" : ""}</b>${esc(s.title)}</button>`).join("")}</div>
    <h2>${esc(st.title)}</h2>
    <div class="theory">${st.theory}</div>
@@ -1905,10 +2020,12 @@ function projectView(id) {
   bindExercise(st, key, next);
 }
 
-/* ---------- editor ---------- */
+/* ---------- editor e verifica ---------- */
+let running = null;
 function bindExercise(it, key, next) {
-  const ta = $("#code"), pre = $("#edpre"), ed = $("#ed"), pl = $("#playlink");
-  let lastRes = null, escMode = false;
+  if (running) running.abort();
+  const ta = $("#code"), pre = $("#edpre"), pl = $("#playlink"), panel = $("#panel"), vb = $("#verify");
+  let state = { phase: "idle" }, escMode = false;
   const paint = () => {
     const v = ta.value;
     pre.innerHTML = hl(v) + (v.endsWith("\n") ? " " : "");
@@ -1932,19 +2049,25 @@ function bindExercise(it, key, next) {
     }
     escMode = false;
   });
-  const panel = $("#panel");
-  const drawPanel = () => {
-    panel.innerHTML = panelHTML(it, lastRes, key, next);
+  const draw = () => {
+    panel.innerHTML = panelHTML(it, state, next);
     const nb = $("#next"); if (nb) nb.onclick = next.fn;
-    const ab = $("#ask"); if (ab) ab.onclick = () => askTutor(it, ta.value);
+    const rb = $("#retry"); if (rb) rb.onclick = verify;
   };
-  $("#verify").onclick = () => {
-    const c = strip(ta.value);
-    lastRes = it.checks.map(ch => ch[0].test(c));
-    if (lastRes.every(Boolean)) { S.done[key] = 1; save(); renderNav(route()); }
-    drawPanel();
+  async function verify() {
+    if (running) running.abort();
+    const ctl = running = new AbortController(), code = ta.value;
+    state = { phase: "running" }; vb.disabled = true; draw();
     if (innerWidth < 1150) panel.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion:reduce)").matches ? "auto" : "smooth", block: "start" });
-  };
+    const run = await runOnPlayground(code, ctl.signal);
+    if (ctl.signal.aborted || !panel.isConnected) return;
+    running = null; vb.disabled = false;
+    const v = Verify.verdict(it, it.out, code, run);
+    state = { phase: "done", v, run };
+    if (v.done) { S.done[key] = 1; save(); renderNav(route()); }
+    draw();
+  }
+  vb.onclick = verify;
   $("#sol").onclick = e => {
     const b = e.currentTarget;
     if (b.dataset.armed) { ta.value = it.solution; paint(); store(); b.textContent = "Mostra soluzione"; delete b.dataset.armed; ta.focus(); }
@@ -1952,7 +2075,7 @@ function bindExercise(it, key, next) {
   };
   $("#reset").onclick = e => {
     const b = e.currentTarget;
-    if (b.dataset.armed) { ta.value = it.starter; paint(); store(); lastRes = null; drawPanel(); b.textContent = "Ricomincia"; delete b.dataset.armed; }
+    if (b.dataset.armed) { ta.value = it.starter; paint(); store(); state = { phase: "idle" }; draw(); b.textContent = "Ricomincia"; delete b.dataset.armed; }
     else { b.dataset.armed = 1; b.textContent = "Sicuro? Torna al codice iniziale"; setTimeout(() => { if (b.isConnected) { b.textContent = "Ricomincia"; delete b.dataset.armed; } }, 4000); }
   };
   document.querySelectorAll("[data-copy]").forEach(b => b.onclick = async () => {
@@ -1960,52 +2083,10 @@ function bindExercise(it, key, next) {
     try { await navigator.clipboard.writeText(t); b.textContent = "Copiato"; } catch (e) { b.textContent = "Copia non riuscita"; }
     setTimeout(() => b.textContent = "Copia", 1600);
   });
-  paint(); drawPanel();
+  paint(); draw();
 }
 
-/* ---------- tutor ---------- */
-let asking = null;
-async function askTutor(it, code) {
-  const out = $("#tres"), btn = $("#ask"), q = ($("#q").value || "").trim();
-  if (!sample || !out) return;
-  if (asking) asking.abort();
-  asking = new AbortController();
-  btn.disabled = true; out.textContent = "Il tutor sta leggendo il tuo codice…";
-  const prompt = `Sei un tutor di Rust per principianti italiani e simuli anche il compilatore rustc (edizione 2021, Rust stabile).
-Esercizio: ${plain(it.task)}
-Output che la soluzione di riferimento stampa:
-${it.out}
-
-Codice dello studente:
-----
-${code}
-----
-${q ? "Domanda dello studente: " + q : "Lo studente non ha fatto domande."}
-
-Analizza il codice come farebbe rustc: verifica tipi, ownership, borrow checker, match esaustivi, punti e virgola. Rispondi solo con un oggetto JSON con questi campi:
-{"compila": boolean, "errori": [stringhe brevi in stile rustc in italiano, con il numero di riga], "output": "l'output esatto che il programma stamperebbe, oppure stringa vuota se non compila", "corretto": boolean (true se risolve l'esercizio), "spiegazione": "da 2 a 5 frasi in italiano, concrete e incoraggianti; se c'è un errore spiega perché Rust lo segnala e dai un indizio per correggerlo senza scrivere tutta la soluzione", "risposta": "la risposta alla domanda dello studente, oppure stringa vuota"}`;
-  try {
-    let r;
-    try { r = await sample.json(prompt, { signal: asking.signal }); }
-    catch (e) { if (e && e.code) throw e; const t = await sample(prompt, { signal: asking.signal }); r = JSON.parse(t.text.slice(t.text.indexOf("{"), t.text.lastIndexOf("}") + 1)); }
-    if (!$("#tres")) return;
-    out.innerHTML = "";
-    const p = document.createElement("p"); p.style.margin = "0";
-    p.innerHTML = `<span class="badge ${r.compila ? "ok" : "no"}">${r.compila ? "Compila" : "Non compila"}</span><span class="badge ${r.corretto ? "ok" : "no"}">${r.corretto ? "Esercizio risolto" : "Non ancora"}</span>`;
-    out.append(p);
-    if (r.errori && r.errori.length) { const e = document.createElement("pre"); e.className = "errs"; e.textContent = r.errori.join("\n"); out.append(e); }
-    if (r.compila && r.output) { const t = document.createElement("pre"); t.className = "term"; t.textContent = r.output; out.append(t); }
-    for (const f of [r.spiegazione, r.risposta]) if (f) { const x = document.createElement("p"); x.style.margin = "10px 0 0"; x.textContent = f; out.append(x); }
-    const n = document.createElement("p"); n.className = "note"; n.textContent = "Analisi di Claude: può sbagliare. La prova definitiva è il Playground."; out.append(n);
-  } catch (e) {
-    if (e && e.name == "AbortError") return;
-    if (e && e.code == "not_granted") { sample = null; out.textContent = "Il tutor non è disponibile in questa visualizzazione."; }
-    else if (e && e.code == "rate_limited") out.textContent = "Troppe richieste ravvicinate: riprova tra qualche minuto.";
-    else out.textContent = "Il tutor non è riuscito a rispondere. Riprova tra poco.";
-  } finally { const b = $("#ask"); if (b) b.disabled = false; }
-}
-
-/* ---------- boot ---------- */
+/* ---------- avvio ---------- */
 function render() {
   const r = route();
   renderNav(r);
@@ -2016,7 +2097,6 @@ function render() {
 addEventListener("hashchange", () => { render(); scrollTo({ top: 0 }); });
 $("#navbtn").onclick = () => { const o = $("#nav").classList.toggle("open"); $("#navbtn").setAttribute("aria-expanded", o); };
 render();
-if (window.claude && claude.use) claude.use("sample").then(s => { if (s) { sample = s; render(); } }).catch(() => {});
 }
 </script>
 </body>

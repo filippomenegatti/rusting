@@ -67,10 +67,11 @@ pre.code{background:var(--code);color:var(--codeink);border-radius:12px;padding:
 .ex{margin-top:36px;border-top:3px solid var(--rust);padding-top:8px}
 .task{font-size:17.5px;max-width:75ch;margin:0 0 16px}
 .exg{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:24px;align-items:start}
-.ed{position:relative;background:var(--code);border-radius:12px;overflow:hidden}
-.ed pre,.ed textarea{margin:0;padding:16px 18px;font-size:14.5px;line-height:1.6;white-space:pre;tab-size:4;border:0;letter-spacing:0;word-spacing:0}
-.ed pre{color:var(--codeink);overflow:hidden;pointer-events:none;min-height:100%}
-.ed textarea{position:absolute;inset:0;width:100%;height:100%;background:transparent;color:transparent;caret-color:#fff;resize:none;outline:none;overflow:auto}
+.ed{background:var(--code);border-radius:12px;overflow:auto;overscroll-behavior-x:contain}
+.edin{position:relative;width:max-content;min-width:100%}
+.ed pre,.ed textarea{margin:0;padding:16px 32px 16px 18px;font-size:14.5px;line-height:1.6;white-space:pre;tab-size:4;border:0;letter-spacing:0;word-spacing:0}
+.ed pre{color:var(--codeink);overflow:visible;pointer-events:none;min-height:calc(9.6em + 32px)}
+.ed textarea{position:absolute;inset:0;width:100%;height:100%;background:transparent;color:transparent;caret-color:#fff;resize:none;outline:none;overflow:hidden}
 .ed textarea::selection{background:rgba(255,177,153,.35);color:transparent}
 .ed:focus-within{box-shadow:0 0 0 3px #ffb199}
 .edbar{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
@@ -1843,8 +1844,8 @@ function exerciseHTML(it, key) {
    <p class="task">${it.task}</p>
    <div class="exg">
     <div>
-     <div class="ed" id="ed"><pre aria-hidden="true" id="edpre"></pre><textarea id="code" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Editor del codice Rust">${esc(code)}</textarea></div>
-     <p class="hintk">Tab inserisce 4 spazi. Premi Esc e poi Tab per uscire dall'editor.</p>
+     <div class="ed" id="ed"><div class="edin"><pre aria-hidden="true" id="edpre"></pre><textarea id="code" wrap="off" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Editor del codice Rust">${esc(code)}</textarea></div></div>
+     <p class="hintk">Scorri il riquadro di lato per le righe lunghe. Tab inserisce 4 spazi. Premi Esc e poi Tab per uscire dall'editor.</p>
      <div class="edbar">
       <button class="pri" id="verify">Verifica</button>
       <a class="btn" id="playlink" href="#" target="_blank" rel="noopener">Esegui nel Playground</a>
@@ -1911,14 +1912,11 @@ function bindExercise(it, key, next) {
   const paint = () => {
     const v = ta.value;
     pre.innerHTML = hl(v) + (v.endsWith("\n") ? " " : "");
-    const lines = v.split("\n").length;
-    ed.style.height = (Math.max(lines, 6) * 1.6 * parseFloat(getComputedStyle(ta).fontSize) + 34 + 14) + "px";
     pl.href = play(v);
   };
   const store = () => { if (ta.value === it.starter) delete S.code[key]; else S.code[key] = ta.value; save(); };
   const insert = t => { if (!document.execCommand || !document.execCommand("insertText", false, t)) ta.setRangeText(t, ta.selectionStart, ta.selectionEnd, "end"); paint(); store(); };
   ta.addEventListener("input", () => { paint(); store(); });
-  ta.addEventListener("scroll", () => { pre.style.transform = `translate(${-ta.scrollLeft}px,${-ta.scrollTop}px)`; });
   ta.addEventListener("keydown", e => {
     if (e.key == "Escape") { escMode = true; return; }
     if (e.key == "Tab" && !escMode && !e.shiftKey) { e.preventDefault(); insert("    "); return; }

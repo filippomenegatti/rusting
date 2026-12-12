@@ -2,6 +2,8 @@
 
 Una web app per imparare Rust in italiano, scrivendo codice.
 
+**Provala online: https://filippomenegatti.github.io/rusting/**
+
 - **12 lezioni sulle basi**: variabili, tipi, funzioni, controllo di flusso, ownership e prestiti, struct, enum e `match`, collezioni, gestione degli errori, trait, iteratori e closure.
 - **3 progetti guidati da 4 passi ciascuno**: un disegno ASCII, uno scontrino della spesa, un analizzatore di testo con istogramma.
 
@@ -9,7 +11,7 @@ Ogni esercizio ha un editor con evidenziazione della sintassi e un pulsante **Ve
 
 ## Uso
 
-Apri `index.html` in un browser: è un file unico, senza dipendenze da installare. Funziona anche su GitHub Pages.
+Usala online su [filippomenegatti.github.io/rusting](https://filippomenegatti.github.io/rusting/), oppure apri `index.html` in un browser: è un file unico, senza dipendenze da installare.
 
 ## Struttura
 

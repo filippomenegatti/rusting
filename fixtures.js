@@ -378,4 +378,61 @@ fn main() {
 { key: "log-4", pass: false, why: "codice giusto ma senza un test proprio", code: step("log", 4).solution.slice(0, step("log", 4).solution.indexOf("#[cfg(test)]")) },
 { key: "log-4", pass: false, why: "test proprio che fallisce", code: sub(step("log", 4).solution, `Ok("info: 0, warn: 1, error: 0".to_string())`, `Ok("info: 1, warn: 0, error: 0".to_string())`) },
 { key: "log-4", pass: true, why: "test proprio scritto con assert! e matches!", code: sub(step("log", 4).solution, `assert_eq!(principale(&["conta"], log), Ok("info: 0, warn: 1, error: 0".to_string()));`, `assert!(matches!(principale(&["vola"], log), Err(_)));`) },
+
+// Obiettivi didattici (review v2, V2-05): codice dentro stringhe e commenti non conta.
+{ key: "ciao", pass: false, why: "output scritto a mano e codice richiesto dentro una raw string", code: `fn main() {
+    let nome = "Ada";
+    println!("Mi chiamo Ada");
+    println!("Imparo Rust da 1 giorno");
+}
+const _: &str = r#"println!("Mi chiamo {}", nome) println!("Imparo Rust da {} giorno", 1)"#;` },
+{ key: "ciao", pass: false, why: "codice richiesto dentro commenti a blocchi annidati", code: `fn main() {
+    let _nome = "Ada";
+    /* esempio: /* annidato */ println!("Mi chiamo {}", nome); println!("Imparo Rust da {} giorno", 1); */
+    println!("Mi chiamo Ada");
+    println!("Imparo Rust da 1 giorno");
+}` },
+{ key: "ciao", pass: true, why: "un carattere '\"' prima del codice non confonde l'analisi", code: `fn main() {
+    let _virgolette = '"';
+    let nome = "Ada";
+    println!("Mi chiamo {}", nome); // commento con "virgolette
+    println!("Imparo Rust da {} giorno", 1);
+}` },
+{ key: "memoria", pass: false, why: "clone scritto in una stringa invece che nel codice", code: `#[derive(Clone, Copy)]
+struct Colore {
+    r: u8,
+    g: u8,
+    b: u8,
+}
+
+const _SPIEGAZIONE: &str = "let altro = nome.clone()";
+
+fn main() {
+    let rosso = Colore { r: 255, g: 0, b: 0 };
+    let copia = rosso;
+    println!("rosso: {} {} {}", rosso.r, rosso.g, rosso.b);
+    println!("copia: {} {} {}", copia.r, copia.g, copia.b);
+
+    let nome = String::from("Ferris");
+    let altro = String::from("Ferris");
+    println!("{nome} e {altro}");
+}` },
+{ key: "memoria", pass: true, why: "variante idiomatica con to_owned", code: `#[derive(Clone, Copy, Debug)]
+struct Colore {
+    r: u8,
+    g: u8,
+    b: u8,
+}
+
+fn main() {
+    let rosso = Colore { r: 255, g: 0, b: 0 };
+    let copia = rosso;
+    println!("rosso: {} {} {}", rosso.r, rosso.g, rosso.b);
+    println!("copia: {} {} {}", copia.r, copia.g, copia.b);
+
+    let nome = String::from("Ferris");
+    let altro = nome.to_owned();
+    println!("{nome} e {altro}");
+}` },
+{ key: "log-4", pass: false, why: "test proprio scritto solo dentro una stringa", code: sub(step("log", 4).solution, "#[cfg(test)]\nmod miei_test {", "const _FINTO: &str = \"#[test] fn x() { assert!(true) }\";\n\n#[cfg(test)]\nmod miei_test {").replace("    #[test]\n    fn una_sola_voce", "    #[allow(dead_code)]\n    fn una_sola_voce") },
 ];

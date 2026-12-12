@@ -50,6 +50,7 @@ nav a small{display:block;color:var(--mute);font-size:13px;font-weight:400}
 .dot.done{background:var(--ok);border-color:var(--ok);color:#fff}
 .dot.part{border-color:var(--ok);color:var(--ok)}
 .dot.old{border-color:var(--rust);color:var(--rust);border-style:dashed}
+.heur{font-weight:400;color:var(--mut);font-size:13px;margin-left:6px}
 .vstat{margin:0 0 12px;font-size:15px}
 .vstat.ok{color:var(--ok);font-weight:600}
 .vstat.warn{color:var(--rustd)}
@@ -413,7 +414,7 @@ function exerciseHTML(it, key) {
   </section>`;
 }
 function goalsHTML(it, g) {
-  return `<h4>Obiettivi dell'esercizio</h4><ul class="checks">` + it.checks.map((c, i) => {
+  return `<h4>Obiettivi dell'esercizio <small class="heur">controllo indicativo sul testo del codice</small></h4><ul class="checks">` + it.checks.map((c, i) => {
     const st = g ? (g[i] ? "done" : "x") : "";
     return `<li><span class="dot ${st}">${g ? (g[i] ? "✓" : "!") : ""}</span><span>${esc(c[1])}${g && !g[i] ? `<em>${esc(c[2])}</em>` : ""}</span></li>`;
   }).join("") + "</ul>";
@@ -438,7 +439,12 @@ function panelTestsHTML(it, st, next) {
     case "compile": return `<h3><span class="badge no">Non compila</span></h3><p>Ecco cosa dice il compilatore Rust. Gli errori nelle righe dopo il tuo codice riguardano i test: di solito vuol dire che manca una funzione o che la sua firma è diversa da quella richiesta.</p><pre class="errs">${esc(run.stderr)}</pre>`;
     case "runtime": return `<h3><span class="badge no">Errore durante l'esecuzione</span></h3><pre class="errs">${esc(run.stderr || run.detail || "")}</pre>`;
     case "goals": return `<h3><span class="badge ok">Tutti i test superati</span><span class="badge no">Manca un obiettivo</span></h3>${goals}${testsListHTML(it, v.tests)}`;
-    case "tests": { const ok = v.tests.filter(t => t.ok).length; return `<h3><span class="badge ok">Compila</span><span class="badge no">${ok} di ${v.expected} test superati</span></h3><p>Nei test falliti, <code>left</code> è il valore restituito dal tuo codice e <code>right</code> quello atteso.</p>${testsListHTML(it, v.tests)}`; }
+    case "tests": {
+      const ok = v.tests.filter(t => t.ok).length, failed = v.tests.length - ok;
+      const extra = (v.missing.length ? `<p class="warn">Test non eseguiti: ${v.missing.map(n => esc(readable(n))).join(", ")}. Controlla di non aver cambiato i nomi delle funzioni o di non aver usato <code>#[ignore]</code>.</p>` : "")
+        + (v.ignored ? `<p class="warn">${v.ignored == 1 ? "Un test è stato ignorato" : v.ignored + " test sono stati ignorati"}: l'esercizio è superato solo se girano tutti.</p>` : "");
+      return `<h3><span class="badge ok">Compila</span><span class="badge no">${ok} di ${v.expected} test superati</span></h3>${failed ? `<p>Nei test falliti, <code>left</code> è il valore restituito dal tuo codice e <code>right</code> quello atteso.</p>` : ""}${extra}${testsListHTML(it, v.tests)}`;
+    }
     case "ok": return `<div class="win"><strong>Tutti i test superati.</strong> Il tuo codice funziona anche nei casi limite.${next ? `<p style="margin:12px 0 0"><button class="pri" id="next">${esc(next.label)}</button></p>` : ""}</div>${testsListHTML(it, v.tests)}`;
   }
 }

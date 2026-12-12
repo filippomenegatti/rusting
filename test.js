@@ -140,6 +140,47 @@ const byPractice = Object.fromEntries(PRACTICE.map(p => ["pratica-" + p.id, p]))
   }
   eq("hash stabile e diverso", [L.hash("abc") === L.hash("abc"), L.hash("abc") === L.hash("abd"), /^[0-9a-f]{8}$/.test(L.hash(""))], [true, false, true]);
 }
+// Contratto di verdictTests (review v2, V2-06) su risposte simulate del Playground.
+{
+  const it = { tests: "#[cfg(test)]\nmod tests {\n    #[test]\n    fn a() {}\n    #[test]\n    fn b() {}\n}" };
+  const out = (lines, sum) => lines.join("\n") + "\n\n" + sum + "\n";
+  const okOut = out(["test tests::b ... ok", "test tests::a ... ok"], "test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out");
+  const failOut = out(["test tests::a ... ok", "test tests::b ... FAILED", "", "failures:", "", "---- tests::b stdout ----", "thread 'tests::b' panicked at src/lib.rs:9:5:", "assertion `left == right` failed", "  left: 1", " right: 2", "note: run with `RUST_BACKTRACE=1`"], "test result: FAILED. 1 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out");
+  const cases = [
+    ["successo", { status: "ok", stdout: okOut }, "ok", true],
+    ["errore di compilazione", { status: "compile_error", stderr: "error[E0425]" }, "compile", false],
+    ["assertion fallita", { status: "runtime_error", stdout: failOut, stderr: "" }, "tests", false],
+    ["crash fuori dai test", { status: "runtime_error", stdout: "", stderr: "thread 'main' panicked" }, "runtime", false],
+    ["output troncato", { status: "runtime_error", stdout: "test tests::a ... ok\n" }, "runtime", false],
+    ["riepilogo positivo ma processo fallito", { status: "runtime_error", stdout: okOut }, "runtime", false],
+    ["test mancante", { status: "ok", stdout: out(["test tests::a ... ok"], "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out") }, "tests", false],
+    ["test con un altro nome", { status: "ok", stdout: out(["test tests::a ... ok", "test tests::z ... ok"], "test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out") }, "tests", false],
+    ["test ignorato", { status: "ok", stdout: out(["test tests::a ... ok", "test tests::b ... ok"], "test result: ok. 2 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out") }, "tests", false],
+    ["conteggi incoerenti", { status: "ok", stdout: out(["test tests::a ... ok", "test tests::b ... ok"], "test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out") }, "tests", false],
+    ["risposta malformata", { status: "ok", stdout: "boh" }, "runtime", false],
+    ["servizio non disponibile", { status: "unavailable", reason: "x" }, "preliminare", false],
+    ["nessuna risposta", null, "preliminare", false],
+  ];
+  for (const [name, r, kind, done] of cases) {
+    const v = V.verdictTests(it, r, "");
+    if (v.kind !== kind || v.done !== done) fail("verdictTests:", name, "atteso", kind, done, "ottenuto", v.kind, v.done);
+  }
+  const vf = V.verdictTests(it, cases[2][1], "");
+  if (!vf.tests.find(t => t.name == "tests::b" && !t.ok && /left: 1/.test(t.msg))) fail("verdictTests: dettaglio del test fallito perso");
+  // Test dell'utente: contano solo quelli nel codice vero, non in commenti o stringhe.
+  const mineOut = out(["test tests::a ... ok", "test tests::b ... ok", "test miei_test::c ... ok"], "test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out");
+  const userCode = "#[cfg(test)]\nmod miei_test {\n    #[test]\n    fn c() {}\n}\n// #[test] fn d() {}\nconst _S: &str = \"#[test] fn e() {}\";";
+  const vu = V.verdictTests(it, { status: "ok", stdout: mineOut }, userCode);
+  if (!vu.done || vu.expected != 3) fail("verdictTests: test dell'utente contati male", vu.kind, vu.expected);
+  // Analisi lessicale: commenti annidati, raw string, caratteri e lifetime.
+  const lx = V.lex("let a = '\"'; /* x /* y */ z */ let s = r#\"a \"b\" c\"#; fn f<'a>(x: &'a str) {} // fine");
+  if (lx.code !== "let a = '\"';   let s = \"\"; fn f<'a>(x: &'a str) {} ") fail("lex: vista code inattesa:", JSON.stringify(lx.code));
+  if (!lx.lit.includes('"a \\"b\\" c"')) fail("lex: raw string non riscritta:", JSON.stringify(lx.lit));
+  // cleanErr: un errore subito dopo un warning, senza riga vuota, resta intero.
+  const mixed = "warning: unused variable: `x`\n --> src/main.rs:2:9\n  |\n2 |     let x = 1;\n  |         ^\nerror[E0308]: mismatched types\n --> src/main.rs:3:18\n  |\n3 |     let y: u8 = \"a\";\n  |            --   ^^^ expected `u8`, found `&str`\n\nerror: could not compile `playground` (bin \"playground\") due to 1 previous error; 1 warning emitted";
+  const cm = V.cleanErr(mixed);
+  if (/^warning|unused variable/m.test(cm) || !/expected `u8`, found `&str`/.test(cm) || !/main\.rs:3:18/.test(cm)) fail("cleanErr: contesto dell'errore perso:\n" + cm);
+}
 const seen = new Set();
 for (const f of FIXTURES) {
   const it = byKey[f.key] || byPractice[f.key];

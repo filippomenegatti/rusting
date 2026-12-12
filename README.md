@@ -4,7 +4,8 @@ Una web app per imparare Rust in italiano, scrivendo codice.
 
 **Provala online: https://filippomenegatti.github.io/rusting/**
 
-- **12 lezioni sulle basi**: variabili, tipi, funzioni, controllo di flusso, ownership e prestiti, struct, enum e `match`, collezioni, gestione degli errori, trait, iteratori e closure.
+- **16 lezioni sulle basi**: variabili, tipi, funzioni, controllo di flusso, stack e heap con `Copy` e `Clone`, ownership, prestiti mutabili e borrow checker, struct, enum e `match`, collezioni, gestione degli errori, trait, generics, lifetimes, iteratori e closure.
+- **Simulatore di memoria**: nelle lezioni su memoria, ownership, prestiti e lifetimes uno schema passo passo mostra stack, heap e riferimenti per move, borrow, clone, `Copy`, conflitti tra prestiti e riferimenti pendenti.
 - **3 progetti guidati da 4 passi ciascuno**: un disegno ASCII, uno scontrino della spesa, un analizzatore di testo con istogramma.
 
 ## Come funziona la verifica
@@ -31,8 +32,9 @@ I progressi (codice scritto, esercizi completati, passo raggiunto nei progetti) 
 |---|---|
 | `content.js` | Lezioni e progetti: teoria, esempi, codice iniziale, soluzioni, obiettivi didattici |
 | `verify.js` | Logica di verifica condivisa tra app e test |
+| `sim.js` | Scenari del simulatore di memoria |
 | `index.src.html` | Interfaccia (HTML, CSS, JS) con il segnaposto `/*DATA*/` |
-| `build.js` | Genera `index.html` inserendo `verify.js`, `content.js` e `outs.json` |
+| `build.js` | Genera `index.html` inserendo `verify.js`, `sim.js`, `content.js` e `outs.json` |
 | `test.js` | Compila con `rustc` soluzioni, codici iniziali e casi di prova, e controlla gli esiti della verifica |
 | `fixtures.js` | Casi di prova: soluzioni sbagliate da rifiutare e alternative valide da accettare |
 | `outs.json` | Output atteso di ogni esercizio, generato dalle soluzioni di riferimento |
@@ -53,6 +55,7 @@ node build.js --check       # controlla che index.html sia aggiornato
 
 - ogni soluzione di riferimento compili, stampi l'output atteso e superi la verifica;
 - nessun codice iniziale superi già la verifica;
-- ogni caso in `fixtures.js` venga accettato o rifiutato come previsto.
+- ogni caso in `fixtures.js` venga accettato o rifiutato come previsto;
+- gli scenari del simulatore siano coerenti (righe evidenziate valide, frecce verso elementi presenti).
 
 La CI su GitHub Actions (`.github/workflows/ci.yml`) esegue `node test.js` e `node build.js --check` a ogni push e pull request.

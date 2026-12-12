@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Rust, scrivendo</title>
-<meta name="claude:search" content="Corso interattivo di Rust in italiano: dodici lezioni sulle basi e tre progetti guidati in cui scrivi il codice in un editor con evidenziazione, lo compili ed esegui sul Rust Playground con il pulsante Verifica e confronti l'output con quello atteso. Banda color ruggine con un granchio, editor scuro e pannello di verifica. Simile a un tutorial interattivo o a un playground di programmazione.">
+<meta name="claude:search" content="Corso interattivo di Rust in italiano: sedici lezioni sulle basi, con un simulatore visivo di stack e heap, e tre progetti guidati in cui scrivi il codice in un editor con evidenziazione, lo compili ed esegui sul Rust Playground con il pulsante Verifica e confronti l'output con quello atteso. Banda color ruggine con un granchio, editor scuro e pannello di verifica. Simile a un tutorial interattivo o a un playground di programmazione.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Alfa+Slab+One&family=Fira+Sans:ital,wght@0,400;0,500;0,600;1,400&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
 <style>
@@ -114,6 +114,45 @@ pre.code{background:var(--code);color:var(--codeink);border-radius:12px;padding:
 .uses{color:var(--mute);font-size:15px}
 .nav2{display:flex;justify-content:space-between;gap:10px;margin-top:40px;flex-wrap:wrap}
 
+.simw{margin-top:36px}
+.simcap{color:var(--mute);font-size:15px;margin:-4px 0 14px}
+.sim{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px}
+.simtabs{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+.simtabs button[aria-selected=true]{border-color:var(--rust);box-shadow:0 0 0 1.5px var(--rust) inset;font-weight:600}
+.simg{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.3fr);gap:20px;align-items:start}
+.simcode{background:var(--code);color:var(--codeink);border-radius:10px;padding:12px 0;margin:0;font-size:14px;line-height:1.7;overflow-x:auto}
+.simcode .ln{display:block;padding:0 14px;border-left:3px solid transparent}
+.simcode .ln.cur{background:rgba(255,143,107,.18);border-left-color:#ff8f6b}
+.mem{position:relative;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(36px,6vw,64px);min-height:150px}
+.mem h4{font:600 14px/1.2 "Fira Sans",sans-serif;color:var(--mute);margin:0 0 8px}
+.col>div{display:grid;gap:12px}
+.arrows{position:absolute;inset:0;pointer-events:none;overflow:visible}
+.arrows path{fill:none;stroke-width:2.2}
+.arrows path.ok{stroke:var(--rust)}.arrows path.bad{stroke:var(--bad);stroke-dasharray:5 4}
+.arrows marker path.ok{fill:var(--rust);stroke:none}.arrows marker path.bad{fill:var(--bad);stroke:none}
+.var,.blk{position:relative;background:var(--bg);border:1.5px solid var(--line);border-radius:9px;padding:8px 10px;font-size:14px;transition:opacity .25s}
+.vh{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.vh b{font-family:"JetBrains Mono",monospace;font-size:15px}
+.vh span{color:var(--mute);font-family:"JetBrains Mono",monospace;font-size:12.5px}
+.fs{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+.fs span{display:inline-flex;align-items:center;gap:5px;background:var(--panel);border-radius:5px;padding:1px 6px;font-family:"JetBrains Mono",monospace;font-size:12.5px}
+.pt{width:9px;height:9px;border-radius:50%;background:var(--rust);display:inline-block}
+.pt.off{background:var(--line)}
+.var.dangling .pt{background:var(--bad)}
+.var.moved,.var.dropped,.var.ended,.blk.freed{opacity:.5;border-style:dashed}
+.var.dangling{border-color:var(--bad)}
+.tag{display:inline-block;margin-top:6px;font-size:12.5px;font-weight:600;color:var(--bad)}
+.var.ended .tag{color:var(--mute)}
+.cells{display:flex;flex-wrap:wrap;gap:3px}
+.cell{min-width:24px;height:28px;display:grid;place-items:center;background:var(--panel);border-radius:4px;font-family:"JetBrains Mono",monospace;font-size:14px}
+.cell.e{background:transparent;border:1.5px dashed var(--line)}
+.empty{color:var(--mute);font-size:14px;margin:0}
+.simnote{margin-top:14px;min-height:3.2em}
+.simnote p{margin:0;font-size:16.5px;max-width:70ch}
+.simbar{display:flex;align-items:center;gap:12px;margin-top:12px;flex-wrap:wrap}
+.simbar span{color:var(--mute);font-size:14.5px;flex:1;text-align:center;min-width:90px}
+@media (max-width:980px){.simg{grid-template-columns:minmax(0,1fr)}}
+
 @media (max-width:1150px){.exg{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:980px){.two{grid-template-columns:minmax(0,1fr)}.hero{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:860px){
@@ -149,9 +188,9 @@ pre.code{background:var(--code);color:var(--codeink);border-radius:12px;padding:
   </svg>
   <div class="t">
    <h1>Rust, scrivendo</h1>
-   <p>Dodici lezioni sulle basi e tre progetti guidati. Leggi, scrivi il codice, verificalo e guarda il risultato.</p>
+   <p>Sedici lezioni sulle basi e tre progetti guidati. Leggi, scrivi il codice, verificalo e guarda il risultato.</p>
   </div>
-  <div class="prog"><span id="progtxt">0 di 24 esercizi completati</span><div class="bar"><i id="progbar" style="width:0"></i></div></div>
+  <div class="prog"><span id="progtxt">0 di 28 esercizi completati</span><div class="bar"><i id="progbar" style="width:0"></i></div></div>
  </div>
 </header>
 <button id="navbtn" aria-expanded="false" aria-controls="nav">Indice del corso</button>
@@ -198,6 +237,87 @@ const Verify = (() => {
   }
 
   return { EDITION, strip, norm, cleanErr, goals, fromPlayground, verdict };
+})();
+
+
+// Scenari del simulatore di memoria: uno schema concettuale di stack e heap, passo per passo.
+// Variabili: S = String o Vec (puntatore, lunghezza, capacità), R = riferimento, I = intero.
+// st: moved (spostata), dropped (eliminata), uninit (senza valore), ended (prestito finito), dangling (pendente).
+// Heap: H(id, celle, capacità, st) con st = freed (liberata).
+const SIMS = (() => {
+  const S = (n, ty, p, len, cap, st) => ({ k: "s", n, ty, to: "h-" + p, len, cap, st });
+  const R = (n, ty, to, st) => ({ k: "r", n, ty, to, st });
+  const I = (n, v, st) => ({ k: "i", n, ty: "i32", v, st });
+  const H = (id, c, cap, st) => ({ id, c: [...c], cap: cap ?? c.length, st });
+  const rust = st => H("h1", "Rust", 4, st);
+  return {
+    copy: {
+      title: "Copy", code: ["{", "    let x = 5;", "    let y = x;", "    println!(\"{x} {y}\");", "}"],
+      steps: [
+        { hl: 1, vars: [I("x", 5)], heap: [], note: "x è un i32: ha una dimensione fissa e vive interamente sullo stack." },
+        { hl: 2, vars: [I("x", 5), I("y", 5)], heap: [], note: "i32 implementa Copy: y riceve una copia del valore e x resta valida." },
+        { hl: 3, vars: [I("x", 5), I("y", 5)], heap: [], note: "Si possono usare entrambe. Non c'è niente nello heap, quindi niente da liberare." },
+        { hl: 4, vars: [I("x", 5, "dropped"), I("y", 5, "dropped")], heap: [], note: "Fine del blocco: le variabili sullo stack spariscono insieme." },
+      ],
+    },
+    move: {
+      title: "Move", code: ["{", "    let a = String::from(\"Rust\");", "    let b = a;", "    println!(\"{b}\");", "    println!(\"{a}\");", "}"],
+      steps: [
+        { hl: 1, vars: [S("a", "String", "h1", 4, 4)], heap: [rust()], note: "Sullo stack, a contiene tre numeri: il puntatore al testo, la lunghezza e la capacità. Il testo \"Rust\" sta nello heap." },
+        { hl: 2, vars: [S("a", "String", "h1", 4, 4, "moved"), S("b", "String", "h1", 4, 4)], heap: [rust()], note: "let b = a copia solo i tre numeri: il testo non viene duplicato. La proprietà passa a b, e da qui a non è più utilizzabile." },
+        { hl: 3, vars: [S("a", "String", "h1", 4, 4, "moved"), S("b", "String", "h1", 4, 4)], heap: [rust()], note: "b è l'unica proprietaria del testo e può usarlo." },
+        { hl: 4, vars: [S("a", "String", "h1", 4, 4, "moved"), S("b", "String", "h1", 4, 4)], heap: [rust()], err: "error[E0382]: borrow of moved value: `a`", note: "Usare a dopo lo spostamento è un errore di compilazione: Rust lo segnala prima che il programma parta." },
+        { hl: 5, vars: [S("a", "String", "h1", 4, 4, "moved"), S("b", "String", "h1", 4, 4, "dropped")], heap: [rust("freed")], note: "Fine del blocco: b viene eliminata e libera il testo. a non libera nulla perché non possiede più niente: il testo viene liberato una volta sola." },
+      ],
+    },
+    borrow: {
+      title: "Borrow", code: ["{", "    let a = String::from(\"Rust\");", "    let b = &a;", "    println!(\"{a} {b}\");", "}"],
+      steps: [
+        { hl: 1, vars: [S("a", "String", "h1", 4, 4)], heap: [rust()], note: "a possiede il testo \"Rust\" nello heap." },
+        { hl: 2, vars: [S("a", "String", "h1", 4, 4), R("b", "&String", "v-a")], heap: [rust()], note: "b è un riferimento: punta alla variabile a, non direttamente al testo. a resta la proprietaria." },
+        { hl: 3, vars: [S("a", "String", "h1", 4, 4), R("b", "&String", "v-a")], heap: [rust()], note: "Si possono usare entrambe. Questo è anche l'ultimo uso di b: qui il prestito finisce." },
+        { hl: 4, vars: [S("a", "String", "h1", 4, 4, "dropped"), R("b", "&String", "v-a", "ended")], heap: [rust("freed")], note: "Fine del blocco: il prestito non libera nulla. a, la proprietaria, libera il testo." },
+      ],
+    },
+    clone: {
+      title: "Clone", code: ["{", "    let a = String::from(\"Rust\");", "    let b = a.clone();", "    println!(\"{a} {b}\");", "}"],
+      steps: [
+        { hl: 1, vars: [S("a", "String", "h1", 4, 4)], heap: [rust()], note: "a possiede il testo \"Rust\" nello heap." },
+        { hl: 2, vars: [S("a", "String", "h1", 4, 4), S("b", "String", "h2", 4, 4)], heap: [rust(), H("h2", "Rust", 4)], note: "clone() duplica anche il testo: due proprietarie, due buffer indipendenti. Costa di più, per questo in Rust è sempre esplicito." },
+        { hl: 3, vars: [S("a", "String", "h1", 4, 4), S("b", "String", "h2", 4, 4)], heap: [rust(), H("h2", "Rust", 4)], note: "Entrambe sono valide e indipendenti: modificare b non toccherebbe a." },
+        { hl: 4, vars: [S("a", "String", "h1", 4, 4, "dropped"), S("b", "String", "h2", 4, 4, "dropped")], heap: [rust("freed"), H("h2", "Rust", 4, "freed")], note: "Fine del blocco: le variabili vengono eliminate in ordine inverso, prima b e poi a, e ognuna libera il proprio testo." },
+      ],
+    },
+    conflitto: {
+      title: "Il conflitto", code: ["{", "    let mut v = vec![1, 2];", "    let primo = &v[0];", "    v.push(3);", "    println!(\"{primo}\");", "}"],
+      steps: [
+        { hl: 1, vars: [S("v", "Vec<i32>", "h1", 2, 2)], heap: [H("h1", ["1", "2"], 2)], note: "v possiede un buffer nello heap con due elementi. La capacità è 2: il buffer è pieno." },
+        { hl: 2, vars: [S("v", "Vec<i32>", "h1", 2, 2), R("primo", "&i32", "h-h1")], heap: [H("h1", ["1", "2"], 2)], note: "primo punta al primo elemento, dentro il buffer nello heap." },
+        { hl: 3, vars: [S("v", "Vec<i32>", "h2", 3, 4), R("primo", "&i32", "h-h1", "dangling")], heap: [H("h1", ["1", "2"], 2, "freed"), H("h2", ["1", "2", "3"], 4)], err: "error[E0502]: cannot borrow `v` as mutable because it is also borrowed as immutable", note: "Se fosse permesso: per aggiungere 3, v alloca un buffer più grande, ci copia i dati e libera quello vecchio. primo punterebbe a memoria liberata. Per questo Rust rifiuta il programma." },
+        { hl: 4, vars: [S("v", "Vec<i32>", "h2", 3, 4), R("primo", "&i32", "h-h1", "dangling")], heap: [H("h1", ["1", "2"], 2, "freed"), H("h2", ["1", "2", "3"], 4)], err: "error[E0502]: cannot borrow `v` as mutable because it is also borrowed as immutable", note: "Il problema nasce da qui: primo viene usato dopo la modifica, quindi il prestito è ancora attivo durante push." },
+      ],
+    },
+    nll: {
+      title: "La correzione", code: ["{", "    let mut v = vec![1, 2];", "    let primo = &v[0];", "    println!(\"{primo}\");", "    v.push(3);", "}"],
+      steps: [
+        { hl: 1, vars: [S("v", "Vec<i32>", "h1", 2, 2)], heap: [H("h1", ["1", "2"], 2)], note: "Stesso inizio: un buffer pieno, con capacità 2." },
+        { hl: 2, vars: [S("v", "Vec<i32>", "h1", 2, 2), R("primo", "&i32", "h-h1")], heap: [H("h1", ["1", "2"], 2)], note: "primo prende in prestito il primo elemento." },
+        { hl: 3, vars: [S("v", "Vec<i32>", "h1", 2, 2), R("primo", "&i32", "h-h1", "ended")], heap: [H("h1", ["1", "2"], 2)], note: "Questo è l'ultimo uso di primo: il prestito finisce qui, anche se il blocco continua." },
+        { hl: 4, vars: [S("v", "Vec<i32>", "h2", 3, 4), R("primo", "&i32", "h-h1", "ended")], heap: [H("h1", ["1", "2"], 2, "freed"), H("h2", ["1", "2", "3"], 4)], note: "Nessun prestito attivo: v può allocare un buffer più grande e liberare il vecchio senza pericoli." },
+        { hl: 5, vars: [S("v", "Vec<i32>", "h2", 3, 4, "dropped"), R("primo", "&i32", "h-h1", "ended")], heap: [H("h1", ["1", "2"], 2, "freed"), H("h2", ["1", "2", "3"], 4, "freed")], note: "Fine del blocco: v libera il suo buffer." },
+      ],
+    },
+    dangling: {
+      title: "Riferimento pendente", code: ["{", "    let r;", "    {", "        let s = String::from(\"breve\");", "        r = &s;", "    }", "    println!(\"{r}\");", "}"],
+      steps: [
+        { hl: 1, vars: [R("r", "&String", "", "uninit")], heap: [], note: "r è dichiarata, ma non ha ancora un valore." },
+        { hl: 3, vars: [R("r", "&String", "", "uninit"), S("s", "String", "h1", 5, 5)], heap: [H("h1", "breve", 5)], note: "s nasce nel blocco interno: la sua vita finisce alla graffa che chiude il blocco." },
+        { hl: 4, vars: [R("r", "&String", "v-s"), S("s", "String", "h1", 5, 5)], heap: [H("h1", "breve", 5)], note: "r prende in prestito s. Ma r è dichiarata fuori dal blocco: vive più a lungo di s." },
+        { hl: 5, vars: [R("r", "&String", "v-s", "dangling"), S("s", "String", "h1", 5, 5, "dropped")], heap: [H("h1", "breve", 5, "freed")], note: "s esce dal blocco e libera il testo: r punterebbe a una variabile che non esiste più." },
+        { hl: 6, vars: [R("r", "&String", "v-s", "dangling"), S("s", "String", "h1", 5, 5, "dropped")], heap: [H("h1", "breve", 5, "freed")], err: "error[E0597]: `s` does not live long enough", note: "Usare r qui è un errore: il riferimento vivrebbe più a lungo del valore. Il borrow checker confronta proprio queste durate, le lifetime." },
+      ],
+    },
+  };
 })();
 
 
@@ -436,12 +556,82 @@ Fizz
 FizzBuzz`
 },
 {
+id: "memoria", title: "Stack, heap e copie", short: "dove vivono i dati, Copy e Clone",
+sim: ["copy", "move", "clone"],
+theory: `<p>Un programma usa due zone di memoria. Lo <strong>stack</strong> è veloce e ordinato: ci finiscono i valori di dimensione nota e fissa, come <code>i32</code>, <code>bool</code>, <code>char</code> o una tupla di numeri. Quando una funzione termina, le sue variabili sullo stack spariscono tutte insieme.</p>
+<p>Lo <strong>heap</strong> serve per i dati che possono crescere, o la cui dimensione si conosce solo durante l'esecuzione: il testo di una <code>String</code>, gli elementi di un <code>Vec</code>. Una <code>String</code> è fatta di due parti: sullo stack tre numeri (un puntatore al testo, la lunghezza e la capacità), nello heap i byte del testo.</p>
+<p>Per questo assegnare una <code>String</code> non la copia: si copiano i tre numeri, e la proprietà del testo passa alla nuova variabile. È il <em>move</em>, che vedrai meglio nella prossima lezione. I tipi che vivono interamente sullo stack implementano invece il trait <code>Copy</code> e vengono copiati in automatico.</p>
+<p>Puoi rendere <code>Copy</code> anche una tua struct con <code>#[derive(Clone, Copy)]</code>, purché tutti i suoi campi siano <code>Copy</code>: una struct che contiene una <code>String</code> non può esserlo. Per tutto il resto c'è <code>.clone()</code>, una copia esplicita che duplica anche i dati nello heap.</p>`,
+example: `#[derive(Debug, Clone, Copy)]
+struct Punto {
+    x: i32,
+    y: i32,
+}
+
+fn main() {
+    let a = 5;
+    let b = a; // i32 è Copy: a resta valida
+    println!("{a} {b}");
+
+    let p = Punto { x: 1, y: 2 };
+    let q = p; // Punto è Copy grazie al derive
+    println!("{:?} {:?}", p, q);
+
+    let s = String::from("heap");
+    let t = s.clone(); // copia esplicita, anche del testo
+    println!("{s} {t} ({} byte)", s.len());
+}`,
+task: `Il programma non compila: <code>rosso</code> e <code>nome</code> vengono spostati e poi riusati. Rendi <code>Colore</code> copiabile con un <code>derive</code>, e usa <code>.clone()</code> per la <code>String</code>.`,
+starter: `// TODO: aggiungi #[derive(Clone, Copy)] subito sopra la struct
+struct Colore {
+    r: u8,
+    g: u8,
+    b: u8,
+}
+
+fn main() {
+    let rosso = Colore { r: 255, g: 0, b: 0 };
+    let copia = rosso;
+    println!("rosso: {} {} {}", rosso.r, rosso.g, rosso.b);
+    println!("copia: {} {} {}", copia.r, copia.g, copia.b);
+
+    let nome = String::from("Ferris");
+    // TODO: fai in modo che nome resti utilizzabile (usa .clone())
+    let altro = nome;
+    println!("{nome} e {altro}");
+}`,
+solution: `#[derive(Clone, Copy)]
+struct Colore {
+    r: u8,
+    g: u8,
+    b: u8,
+}
+
+fn main() {
+    let rosso = Colore { r: 255, g: 0, b: 0 };
+    let copia = rosso;
+    println!("rosso: {} {} {}", rosso.r, rosso.g, rosso.b);
+    println!("copia: {} {} {}", copia.r, copia.g, copia.b);
+
+    let nome = String::from("Ferris");
+    let altro = nome.clone();
+    println!("{nome} e {altro}");
+}`,
+checks: [
+ [/#\[derive\([^)]*\bCopy\b[^)]*\)\]\s*struct\s+Colore/, "Colore è Copy", "Scrivi #[derive(Clone, Copy)] subito sopra struct Colore: Copy richiede anche Clone."],
+ [/let\s+altro\s*=\s*nome\s*\.\s*(clone|to_string|to_owned)\s*\(\s*\)/, "nome viene copiato in modo esplicito", "let altro = nome.clone(); duplica anche il testo nello heap."]
+],
+out: `rosso: 255 0 0
+copia: 255 0 0
+Ferris e Ferris`
+},
+{
 id: "ownership", title: "Ownership e prestiti", short: "move, clone, & e &mut",
+sim: ["move", "borrow"],
 theory: `<p>L'ownership è l'idea che rende Rust unico: gestisce la memoria senza garbage collector e senza <code>free</code> manuale. Tre regole:</p>
 <ul><li>ogni valore ha un solo <strong>proprietario</strong>;</li><li>il proprietario può cambiare, ma ce n'è sempre uno solo alla volta;</li><li>quando il proprietario esce dal suo blocco, il valore viene liberato.</li></ul>
 <p>Con <code>let b = a;</code> una <code>String</code> viene <strong>spostata</strong> (move): da lì in poi <code>a</code> non è più utilizzabile. Lo stesso succede quando la passi a una funzione. I tipi semplici come gli interi vengono invece copiati. Per una copia esplicita c'è <code>.clone()</code>.</p>
 <p>Spesso vuoi solo <strong>prestare</strong> un valore: <code>&amp;s</code> è un riferimento in sola lettura (puoi averne quanti vuoi), <code>&amp;mut s</code> permette di modificarlo (uno alla volta, e il valore stesso deve essere <code>mut</code>). Il compilatore che controlla queste regole si chiama <em>borrow checker</em>.</p>
-<p>Un prestito dura fino al suo <strong>ultimo utilizzo</strong>, non per forza fino alla fine del blocco: un prestito condiviso e uno mutabile possono stare nello stesso blocco, purché non si sovrappongano.</p>
 <p>L'esempio usa <code>&amp;String</code> per mostrare il prestito di una <code>String</code>. Quando una funzione deve solo leggere un testo, però, è meglio <code>&amp;str</code>: accetta sia una <code>String</code> prestata sia un letterale come <code>"ciao"</code>. Nell'esercizio userai questa forma.</p>`,
 example: `fn lunghezza(s: &String) -> usize {
     s.len()
@@ -500,6 +690,67 @@ checks: [
  [/urla\s*\(\s*&\s*mut\s+frase\s*\)/, "Passi &mut frase", "Chiama urla(&mut frase)."]
 ],
 out: `ownership!!!: 3 vocali`
+},
+{
+id: "prestiti", title: "Prestiti mutabili e borrow checker", short: "& contro &mut, durata dei prestiti",
+sim: ["conflitto", "nll"],
+theory: `<p>Le regole dei prestiti si riassumono in una frase: in ogni momento puoi avere <strong>molti riferimenti in lettura</strong> (<code>&amp;T</code>) <strong>oppure un solo riferimento mutabile</strong> (<code>&amp;mut T</code>), mai entrambi insieme.</p>
+<p>Il motivo è concreto. Se tieni un riferimento al primo elemento di un <code>Vec</code> e intanto aggiungi elementi, il vettore potrebbe dover spostare i suoi dati in un buffer più grande: il riferimento punterebbe a memoria già liberata. In C questo è un bug silenzioso, in Rust è un errore di compilazione (E0502).</p>
+<p>Un prestito dura dal momento in cui lo crei fino al suo <strong>ultimo utilizzo</strong>, non per forza fino alla fine del blocco. Spesso basta spostare una riga, oppure copiare il valore che ti serve (con un <code>i32</code>, <code>*riferimento</code> ne fa una copia), per far finire il prestito prima della modifica.</p>
+<p>Una funzione che deve modificare un dato senza prenderne possesso riceve <code>&amp;mut</code>. Per arrivare al valore attraverso il riferimento si usa <code>*</code>: <code>*x = 0</code>.</p>`,
+example: `fn raddoppia_tutti(v: &mut Vec<i32>) {
+    for x in v.iter_mut() {
+        *x *= 2;
+    }
+}
+
+fn main() {
+    let mut numeri = vec![1, 2, 3];
+
+    let primo = &numeri[0];
+    println!("primo: {primo}"); // ultimo uso di primo: il prestito finisce qui
+
+    numeri.push(4); // ora si può modificare
+    raddoppia_tutti(&mut numeri);
+    println!("{:?}", numeri);
+}`,
+task: `Il programma non compila (E0502): <code>piu_grande</code> è un riferimento dentro il vettore, ancora in uso quando lo modifichi. Trasformalo in una copia del valore e completa <code>azzera_negativi</code>.`,
+starter: `fn azzera_negativi(v: &mut Vec<i32>) {
+    // TODO: con v.iter_mut() porta a 0 ogni elemento negativo
+    //       suggerimento: if *x < 0 { *x = 0; }
+}
+
+fn main() {
+    let mut temperature = vec![3, -2, 7, -5, 1];
+    // TODO: questo è un riferimento (&i32) che resta in uso fino al println!
+    //       trasformalo in una copia: let piu_grande = *temperature.iter().max().unwrap();
+    let piu_grande = temperature.iter().max().unwrap();
+    azzera_negativi(&mut temperature);
+    println!("massima: {piu_grande}");
+    println!("{:?}", temperature);
+}`,
+solution: `fn azzera_negativi(v: &mut Vec<i32>) {
+    for x in v.iter_mut() {
+        if *x < 0 {
+            *x = 0;
+        }
+    }
+}
+
+fn main() {
+    let mut temperature = vec![3, -2, 7, -5, 1];
+    let piu_grande = *temperature.iter().max().unwrap();
+    azzera_negativi(&mut temperature);
+    println!("massima: {piu_grande}");
+    println!("{:?}", temperature);
+}`,
+checks: [
+ [/let\s+piu_grande\s*(:\s*i32\s*)?=\s*(\*\s*temperature\s*\.\s*iter\s*\(\s*\)\s*\.\s*max\s*\(\s*\)\s*\.\s*unwrap\s*\(\s*\)|temperature\s*\.\s*iter\s*\(\s*\)\s*\.\s*(copied|cloned)\s*\(\s*\)\s*\.\s*max\s*\(\s*\)\s*\.\s*unwrap\s*\(\s*\)|\*\s*temperature\s*\.\s*iter\s*\(\s*\)\s*\.\s*max\s*\(\s*\)\s*\.\s*expect\s*\()/, "piu_grande è una copia, non un prestito", "Aggiungi * davanti: let piu_grande = *temperature.iter().max().unwrap();"],
+ [/\.\s*iter_mut\s*\(\s*\)/, "Usa iter_mut", "for x in v.iter_mut() { … }"],
+ [/\*\s*\w+\s*=\s*0/, "Modifica attraverso il riferimento", "*x = 0 cambia l'elemento a cui x punta."]
+],
+out: `massima: 7
+[3, 0, 7, 0, 1]`
 },
 {
 id: "struct", title: "Struct e metodi", short: "struct, impl, self",
@@ -958,6 +1209,182 @@ checks: [
 out: `Il punto è (3, -1)
 area = 4
 area = 3.14`
+},
+{
+id: "generics", title: "Generics", short: "tipi parametrici e trait bound",
+theory: `<p>I <strong>generics</strong> ti permettono di scrivere una funzione o una struct una volta sola per molti tipi. <code>fn primo&lt;T&gt;(v: &amp;[T]) -&gt; &amp;T</code> funziona con numeri, stringhe o qualunque altra cosa: <code>T</code> è un segnaposto per un tipo.</p>
+<p><code>&amp;[T]</code> è una <em>slice</em>: una vista su una sequenza di elementi, che accetta sia un <code>&amp;Vec&lt;T&gt;</code> sia un array.</p>
+<p>Spesso serve sapere qualcosa di <code>T</code>: per confrontare due valori deve implementare <code>PartialOrd</code>, per stamparli <code>Display</code>, per copiarli <code>Copy</code>. Questi requisiti si chiamano <strong>trait bound</strong> e si scrivono <code>&lt;T: PartialOrd + Display&gt;</code>. Quando sono lunghi si spostano in una clausola <code>where</code> dopo la firma. Senza il bound giusto il compilatore rifiuta il codice: non può sapere che due <code>T</code> qualunque si possano confrontare.</p>
+<p>Anche le struct possono essere generiche: <code>struct Coppia&lt;T&gt; { a: T, b: T }</code>, con i metodi in <code>impl&lt;T&gt; Coppia&lt;T&gt;</code>. Rust genera una versione specializzata per ogni tipo che usi davvero (si chiama monomorfizzazione), quindi i generics non rallentano il programma.</p>`,
+example: `use std::fmt::Display;
+
+fn primo<T>(v: &[T]) -> &T {
+    &v[0]
+}
+
+fn stampa_tutti<T: Display>(v: &[T]) {
+    for x in v {
+        print!("[{x}] ");
+    }
+    println!();
+}
+
+struct Scatola<T> {
+    contenuto: T,
+}
+
+impl<T: Display> Scatola<T> {
+    fn descrivi(&self) -> String {
+        format!("una scatola con {}", self.contenuto)
+    }
+}
+
+fn main() {
+    println!("{}", primo(&[3, 1, 2]));
+    println!("{}", primo(&vec!["a", "b"]));
+    stampa_tutti(&[1.5, 2.5]);
+    let s = Scatola { contenuto: 42 };
+    println!("{}", s.descrivi());
+}`,
+task: `Scrivi <code>massimo</code>, una funzione generica che trova il valore più grande in una slice di qualunque tipo confrontabile, e il metodo <code>maggiore</code> della struct generica <code>Coppia</code>.`,
+starter: `use std::fmt::Display;
+
+// TODO: fn massimo<T: PartialOrd + Copy>(v: &[T]) -> T
+//       parti da let mut max = v[0]; e scorri gli elementi con for &x in v
+
+struct Coppia<T> {
+    a: T,
+    b: T,
+}
+
+impl<T: PartialOrd + Display> Coppia<T> {
+    // TODO: fn maggiore(&self) -> &T
+    //       restituisci &self.a se a >= b, altrimenti &self.b
+}
+
+fn main() {
+    println!("{}", massimo(&[4, 9, 2]));
+    println!("{}", massimo(&[1.5, -3.0, 0.5]));
+    println!("{}", massimo(&['r', 'u', 's', 't']));
+    let c = Coppia { a: "mela", b: "pera" };
+    println!("maggiore: {}", c.maggiore());
+}`,
+solution: `use std::fmt::Display;
+
+fn massimo<T: PartialOrd + Copy>(v: &[T]) -> T {
+    let mut max = v[0];
+    for &x in v {
+        if x > max {
+            max = x;
+        }
+    }
+    max
+}
+
+struct Coppia<T> {
+    a: T,
+    b: T,
+}
+
+impl<T: PartialOrd + Display> Coppia<T> {
+    fn maggiore(&self) -> &T {
+        if self.a >= self.b { &self.a } else { &self.b }
+    }
+}
+
+fn main() {
+    println!("{}", massimo(&[4, 9, 2]));
+    println!("{}", massimo(&[1.5, -3.0, 0.5]));
+    println!("{}", massimo(&['r', 'u', 's', 't']));
+    let c = Coppia { a: "mela", b: "pera" };
+    println!("maggiore: {}", c.maggiore());
+}`,
+checks: [
+ [/fn\s+massimo\s*<\s*T\b[^>]*>\s*\(\s*\w+\s*:\s*&\s*\[\s*T\s*\]\s*\)\s*->\s*&?\s*T\b/, "massimo è generica su T", "fn massimo<T: PartialOrd + Copy>(v: &[T]) -> T"],
+ [/fn\s+massimo\s*<\s*T\s*:[^>]*PartialOrd|fn\s+massimo[^{]*\bwhere\b[^{]*PartialOrd/, "T ha il bound PartialOrd", "Per usare > su due T serve il bound: <T: PartialOrd + Copy>."],
+ [/fn\s+maggiore\s*\(\s*&\s*self\s*\)\s*->\s*&\s*T\b/, "maggiore restituisce &T", "fn maggiore(&self) -> &T { … }"]
+],
+out: `9
+1.5
+u
+maggiore: pera`
+},
+{
+id: "lifetimes", title: "Lifetimes", short: "quanto vive un riferimento",
+sim: ["dangling"],
+theory: `<p>Ogni riferimento ha una <strong>lifetime</strong>: il tratto di programma in cui è valido. Il borrow checker garantisce che un riferimento non viva più a lungo del valore a cui punta, così non esistono puntatori pendenti (<em>dangling</em>).</p>
+<p>Quasi sempre Rust deduce le lifetime da solo. Te le chiede quando una funzione riceve più riferimenti e ne restituisce uno: da quale dipende il risultato? Lo dici con un parametro di lifetime, scritto con un apostrofo. <code>fn piu_lunga&lt;'a&gt;(x: &amp;'a str, y: &amp;'a str) -&gt; &amp;'a str</code> significa: il risultato resta valido finché lo sono sia <code>x</code> sia <code>y</code>.</p>
+<p>Le annotazioni non cambiano quanto vivono i valori. Descrivono le relazioni tra i riferimenti, e il compilatore controlla che il codice le rispetti.</p>
+<p>Anche una struct che contiene un riferimento ha bisogno di una lifetime: <code>struct Estratto&lt;'a&gt; { testo: &amp;'a str }</code> dice che un <code>Estratto</code> non può sopravvivere al testo da cui è preso. La lifetime speciale <code>'static</code> indica dati che durano per tutto il programma, come i letterali stringa.</p>`,
+example: `fn piu_lunga<'a>(x: &'a str, y: &'a str) -> &'a str {
+    if x.len() >= y.len() { x } else { y }
+}
+
+fn main() {
+    let a = String::from("ownership");
+    {
+        let b = String::from("borrow");
+        let risultato = piu_lunga(&a, &b);
+        println!("la più lunga è {risultato}"); // a e b sono vive: ok
+    }
+    let saluto: &'static str = "dura quanto il programma";
+    println!("{saluto}");
+}`,
+task: `Aggiungi le lifetime che mancano: la struct <code>Citazione</code> contiene due riferimenti, e <code>piu_breve</code> riceve due riferimenti e ne restituisce uno.`,
+starter: `// TODO: aggiungi una lifetime: struct Citazione<'a> { autore: &'a str, testo: &'a str }
+struct Citazione {
+    autore: &str,
+    testo: &str,
+}
+
+// TODO: anche il blocco impl ne ha bisogno: impl<'a> Citazione<'a>
+impl Citazione {
+    fn mostra(&self) -> String {
+        format!("{}: {}", self.autore, self.testo)
+    }
+}
+
+// TODO: serve <'a> su entrambi i parametri e sul risultato
+fn piu_breve(x: &str, y: &str) -> &str {
+    if x.len() <= y.len() { x } else { y }
+}
+
+fn main() {
+    let romanzo = String::from("Chiamatemi Ismaele. Alcuni anni fa...");
+    let frase = romanzo.split('.').next().unwrap();
+    let c = Citazione { autore: "Melville", testo: frase };
+    println!("{}", c.mostra());
+    println!("{}", piu_breve("borrow", "lifetime"));
+}`,
+solution: `struct Citazione<'a> {
+    autore: &'a str,
+    testo: &'a str,
+}
+
+impl<'a> Citazione<'a> {
+    fn mostra(&self) -> String {
+        format!("{}: {}", self.autore, self.testo)
+    }
+}
+
+fn piu_breve<'a>(x: &'a str, y: &'a str) -> &'a str {
+    if x.len() <= y.len() { x } else { y }
+}
+
+fn main() {
+    let romanzo = String::from("Chiamatemi Ismaele. Alcuni anni fa...");
+    let frase = romanzo.split('.').next().unwrap();
+    let c = Citazione { autore: "Melville", testo: frase };
+    println!("{}", c.mostra());
+    println!("{}", piu_breve("borrow", "lifetime"));
+}`,
+checks: [
+ [/struct\s+Citazione\s*<\s*'(\w+)\s*>\s*\{(?=[^}]*autore\s*:\s*&\s*'\w+\s+str)(?=[^}]*testo\s*:\s*&\s*'\w+\s+str)/, "Citazione ha una lifetime", "struct Citazione<'a> { autore: &'a str, testo: &'a str }"],
+ [/impl\s*(<\s*'\w+\s*>\s*Citazione\s*<\s*'\w+\s*>|Citazione\s*<\s*'_\s*>)/, "Il blocco impl dichiara la lifetime", "impl<'a> Citazione<'a> { … }"],
+ [/fn\s+piu_breve\s*<\s*'(\w+)\s*>\s*\(\s*\w+\s*:\s*&\s*'\1\s+str\s*,\s*\w+\s*:\s*&\s*'\1\s+str\s*\)\s*->\s*&\s*'\1\s+str/, "piu_breve lega parametri e risultato", "fn piu_breve<'a>(x: &'a str, y: &'a str) -> &'a str"]
+],
+out: `Melville: Chiamatemi Ismaele
+borrow`
 },
 {
 id: "iteratori", title: "Iteratori e closure", short: "map, filter, collect",
@@ -1795,12 +2222,16 @@ const OUTS = {
  "tipi": "Luca (classe 2): media 7.5",
  "funzioni": "Area: 13.5\n10 è pari? true\n7 è pari? false",
  "flusso": "1\n2\nFizz\n4\nBuzz\nFizz\n7\n8\nFizz\nBuzz\n11\nFizz\n13\n14\nFizzBuzz",
+ "memoria": "rosso: 255 0 0\ncopia: 255 0 0\nFerris e Ferris",
  "ownership": "ownership!!!: 3 vocali",
+ "prestiti": "massima: 7\n[3, 0, 7, 0, 1]",
  "struct": "Giulia: 125.50 €",
  "enum": "Rosso dura 60 secondi\nVerde dura 45 secondi\n10 / 2 = 5\n1 / 0: impossibile",
  "collezioni": "mela: 3\npera: 2\nkiwi: 1\nFrutti diversi: 3",
  "errori": "Restano 20\nErrore: Saldo insufficiente: mancano 20",
  "trait": "Il punto è (3, -1)\narea = 4\narea = 3.14",
+ "generics": "9\n1.5\nu\nmaggiore: pera",
+ "lifetimes": "Melville: Chiamatemi Ismaele\nborrow",
  "iteratori": "[4, 2, 6, 1, 6]\nparole lunghe: 3\nRUST È VELOCE E SICURO",
  "ascii-1": "**********\n----",
  "ascii-2": "######\n######\n######",
@@ -1987,6 +2418,83 @@ function panelHTML(it, st, next) {
   }
 }
 
+/* ---------- simulatore di memoria ---------- */
+const SIM_TAG = { moved: "spostata", dropped: "eliminata", uninit: "senza valore", ended: "prestito finito", dangling: "pendente" };
+function simHTML(ids) {
+  return `<section class="simw" aria-labelledby="sim-h">
+   <h2 id="sim-h">Guarda cosa succede in memoria</h2>
+   <p class="simcap">Schema concettuale: semplifica la memoria reale, che il compilatore può riorganizzare.</p>
+   <div class="sim" id="sim">
+    ${ids.length > 1 ? `<div class="simtabs" role="tablist">${ids.map((id, i) => `<button role="tab" data-sim="${id}" aria-selected="${i == 0}">${esc(SIMS[id].title)}</button>`).join("")}</div>` : ""}
+    <div class="simg">
+     <pre class="simcode" id="simcode"></pre>
+     <div class="mem" id="mem"><div class="col"><h4>Stack</h4><div id="memst"></div></div><div class="col"><h4>Heap</h4><div id="memhp"></div></div><svg class="arrows" id="arrows" aria-hidden="true"></svg></div>
+    </div>
+    <div class="simnote" aria-live="polite"><p id="simnote"></p><pre class="errs" id="simerr" hidden></pre></div>
+    <div class="simbar"><button id="simprev">← Indietro</button><span id="simpos"></span><button class="pri" id="simnext">Avanti →</button></div>
+   </div>
+  </section>`;
+}
+function varHTML(v) {
+  const live = !v.st || v.st == "dangling";
+  const pt = live ? `<i class="pt" data-to="${v.to}"></i>` : `<i class="pt off"></i>`;
+  const f = v.k == "s" ? `<span>ptr${pt}</span><span>len ${v.len}</span><span>cap ${v.cap}</span>`
+    : v.k == "r" ? (v.st == "uninit" ? "<span>?</span>" : `<span>ptr${pt}</span>`)
+    : `<span>${esc(v.v)}</span>`;
+  return `<div class="var ${v.st || ""}" data-id="v-${v.n}"><div class="vh"><b>${esc(v.n)}</b><span>${esc(v.ty)}</span></div><div class="fs">${f}</div>${v.st ? `<span class="tag">${SIM_TAG[v.st]}</span>` : ""}</div>`;
+}
+function heapHTML(h) {
+  const cells = h.c.map(c => `<span class="cell">${esc(c)}</span>`).join("") + '<span class="cell e"></span>'.repeat(Math.max(0, h.cap - h.c.length));
+  return `<div class="blk ${h.st || ""}" data-id="h-${h.id}"><div class="cells">${cells}</div>${h.st ? '<span class="tag">liberata</span>' : ""}</div>`;
+}
+let simRO = null;
+function bindSim(ids) {
+  if (simRO) { simRO.disconnect(); simRO = null; }
+  const box = $("#sim"); if (!box) return;
+  let id = ids[0], i = 0;
+  const mem = $("#mem"), svg = $("#arrows");
+  const arrows = () => {
+    const m = mem.getBoundingClientRect();
+    svg.setAttribute("width", m.width); svg.setAttribute("height", m.height);
+    let d = `<defs>${["ok", "bad"].map(k => `<marker id="ah-${k}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="${k}"/></marker>`).join("")}</defs>`;
+    mem.querySelectorAll(".pt[data-to]").forEach(p => {
+      const t = mem.querySelector(`[data-id="${p.dataset.to}"]`); if (!t) return;
+      const a = p.getBoundingClientRect(), b = t.getBoundingClientRect();
+      const bad = p.closest(".var").classList.contains("dangling") || t.classList.contains("freed") || t.classList.contains("dropped");
+      const sx = a.left + a.width / 2 - m.left, sy = a.top + a.height / 2 - m.top;
+      let path;
+      if (p.dataset.to.startsWith("h-")) {
+        const tx = b.left - m.left - 2, ty = b.top + Math.min(b.height / 2, 22) - m.top, mx = (sx + tx) / 2;
+        path = `M${sx} ${sy}C${mx} ${sy},${mx} ${ty},${tx} ${ty}`;
+      } else {
+        const tx = b.right - m.left + 2, ty = b.top + b.height / 2 - m.top, cx = Math.max(sx, tx) + 46;
+        path = `M${sx} ${sy}C${cx} ${sy},${cx} ${ty},${tx} ${ty}`;
+      }
+      d += `<path d="${path}" class="${bad ? "bad" : "ok"}" marker-end="url(#ah-${bad ? "bad" : "ok"})"/>`;
+    });
+    svg.innerHTML = d;
+  };
+  const draw = () => {
+    const sc = SIMS[id], st = sc.steps[i];
+    $("#simcode").innerHTML = sc.code.map((l, k) => `<span class="ln${k == st.hl ? " cur" : ""}">${hl(l) || " "}</span>`).join("");
+    $("#memst").innerHTML = st.vars.map(varHTML).join("") || '<p class="empty">vuoto</p>';
+    $("#memhp").innerHTML = st.heap.map(heapHTML).join("") || '<p class="empty">vuoto</p>';
+    $("#simnote").textContent = st.note;
+    const e = $("#simerr"); e.hidden = !st.err; e.textContent = st.err || "";
+    $("#simpos").textContent = `Passo ${i + 1} di ${sc.steps.length}`;
+    $("#simprev").disabled = i == 0;
+    $("#simnext").textContent = i == sc.steps.length - 1 ? "Ricomincia ↺" : "Avanti →";
+    box.querySelectorAll("[data-sim]").forEach(b => b.setAttribute("aria-selected", b.dataset.sim == id));
+    arrows();
+  };
+  $("#simprev").onclick = () => { if (i > 0) { i--; draw(); } };
+  $("#simnext").onclick = () => { i = i < SIMS[id].steps.length - 1 ? i + 1 : 0; draw(); };
+  box.querySelectorAll("[data-sim]").forEach(b => b.onclick = () => { id = b.dataset.sim; i = 0; draw(); });
+  simRO = new ResizeObserver(arrows); simRO.observe(mem);
+  if (document.fonts) document.fonts.ready.then(() => { if (mem.isConnected) arrows(); });
+  draw();
+}
+
 function lessonView(id) {
   const i = LESSONS.findIndex(l => l.id == id), l = LESSONS[i];
   const nextL = LESSONS[i + 1], prevL = LESSONS[i - 1];
@@ -1994,9 +2502,11 @@ function lessonView(id) {
   $("#main").innerHTML = `<p class="crumb">Le basi · lezione ${i + 1} di ${LESSONS.length}</p>
    <h1>${esc(l.title)}</h1>
    <div class="two"><div class="theory">${l.theory}</div>${codeBox("Esempio", l.example)}</div>
+   ${l.sim ? simHTML(l.sim) : ""}
    ${exerciseHTML(l, l.id)}
    <div class="nav2">${prevL ? `<a class="btn" href="#lezione-${prevL.id}">← ${esc(prevL.title)}</a>` : "<span></span>"}${nextL ? `<a class="btn" href="#lezione-${nextL.id}">${esc(nextL.title)} →</a>` : `<a class="btn" href="#progetto-${PROJECTS[0].id}">Progetti guidati →</a>`}</div>`;
   bindExercise(l, l.id, next);
+  if (l.sim) bindSim(l.sim);
 }
 
 function projectView(id) {

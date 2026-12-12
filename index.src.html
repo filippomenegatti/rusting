@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Rust, scrivendo</title>
-<meta name="claude:search" content="Corso interattivo di Rust in italiano: dodici lezioni sulle basi e tre progetti guidati in cui scrivi il codice in un editor con evidenziazione, lo compili ed esegui sul Rust Playground con il pulsante Verifica e confronti l'output con quello atteso. Banda color ruggine con un granchio, editor scuro e pannello di verifica. Simile a un tutorial interattivo o a un playground di programmazione.">
+<meta name="claude:search" content="Corso interattivo di Rust in italiano: sedici lezioni sulle basi, con un simulatore visivo di stack e heap, e tre progetti guidati in cui scrivi il codice in un editor con evidenziazione, lo compili ed esegui sul Rust Playground con il pulsante Verifica e confronti l'output con quello atteso. Banda color ruggine con un granchio, editor scuro e pannello di verifica. Simile a un tutorial interattivo o a un playground di programmazione.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Alfa+Slab+One&family=Fira+Sans:ital,wght@0,400;0,500;0,600;1,400&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
 <style>
@@ -114,6 +114,45 @@ pre.code{background:var(--code);color:var(--codeink);border-radius:12px;padding:
 .uses{color:var(--mute);font-size:15px}
 .nav2{display:flex;justify-content:space-between;gap:10px;margin-top:40px;flex-wrap:wrap}
 
+.simw{margin-top:36px}
+.simcap{color:var(--mute);font-size:15px;margin:-4px 0 14px}
+.sim{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px}
+.simtabs{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+.simtabs button[aria-selected=true]{border-color:var(--rust);box-shadow:0 0 0 1.5px var(--rust) inset;font-weight:600}
+.simg{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.3fr);gap:20px;align-items:start}
+.simcode{background:var(--code);color:var(--codeink);border-radius:10px;padding:12px 0;margin:0;font-size:14px;line-height:1.7;overflow-x:auto}
+.simcode .ln{display:block;padding:0 14px;border-left:3px solid transparent}
+.simcode .ln.cur{background:rgba(255,143,107,.18);border-left-color:#ff8f6b}
+.mem{position:relative;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(36px,6vw,64px);min-height:150px}
+.mem h4{font:600 14px/1.2 "Fira Sans",sans-serif;color:var(--mute);margin:0 0 8px}
+.col>div{display:grid;gap:12px}
+.arrows{position:absolute;inset:0;pointer-events:none;overflow:visible}
+.arrows path{fill:none;stroke-width:2.2}
+.arrows path.ok{stroke:var(--rust)}.arrows path.bad{stroke:var(--bad);stroke-dasharray:5 4}
+.arrows marker path.ok{fill:var(--rust);stroke:none}.arrows marker path.bad{fill:var(--bad);stroke:none}
+.var,.blk{position:relative;background:var(--bg);border:1.5px solid var(--line);border-radius:9px;padding:8px 10px;font-size:14px;transition:opacity .25s}
+.vh{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.vh b{font-family:"JetBrains Mono",monospace;font-size:15px}
+.vh span{color:var(--mute);font-family:"JetBrains Mono",monospace;font-size:12.5px}
+.fs{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+.fs span{display:inline-flex;align-items:center;gap:5px;background:var(--panel);border-radius:5px;padding:1px 6px;font-family:"JetBrains Mono",monospace;font-size:12.5px}
+.pt{width:9px;height:9px;border-radius:50%;background:var(--rust);display:inline-block}
+.pt.off{background:var(--line)}
+.var.dangling .pt{background:var(--bad)}
+.var.moved,.var.dropped,.var.ended,.blk.freed{opacity:.5;border-style:dashed}
+.var.dangling{border-color:var(--bad)}
+.tag{display:inline-block;margin-top:6px;font-size:12.5px;font-weight:600;color:var(--bad)}
+.var.ended .tag{color:var(--mute)}
+.cells{display:flex;flex-wrap:wrap;gap:3px}
+.cell{min-width:24px;height:28px;display:grid;place-items:center;background:var(--panel);border-radius:4px;font-family:"JetBrains Mono",monospace;font-size:14px}
+.cell.e{background:transparent;border:1.5px dashed var(--line)}
+.empty{color:var(--mute);font-size:14px;margin:0}
+.simnote{margin-top:14px;min-height:3.2em}
+.simnote p{margin:0;font-size:16.5px;max-width:70ch}
+.simbar{display:flex;align-items:center;gap:12px;margin-top:12px;flex-wrap:wrap}
+.simbar span{color:var(--mute);font-size:14.5px;flex:1;text-align:center;min-width:90px}
+@media (max-width:980px){.simg{grid-template-columns:minmax(0,1fr)}}
+
 @media (max-width:1150px){.exg{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:980px){.two{grid-template-columns:minmax(0,1fr)}.hero{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:860px){
@@ -149,9 +188,9 @@ pre.code{background:var(--code);color:var(--codeink);border-radius:12px;padding:
   </svg>
   <div class="t">
    <h1>Rust, scrivendo</h1>
-   <p>Dodici lezioni sulle basi e tre progetti guidati. Leggi, scrivi il codice, verificalo e guarda il risultato.</p>
+   <p>Sedici lezioni sulle basi e tre progetti guidati. Leggi, scrivi il codice, verificalo e guarda il risultato.</p>
   </div>
-  <div class="prog"><span id="progtxt">0 di 24 esercizi completati</span><div class="bar"><i id="progbar" style="width:0"></i></div></div>
+  <div class="prog"><span id="progtxt">0 di 28 esercizi completati</span><div class="bar"><i id="progbar" style="width:0"></i></div></div>
  </div>
 </header>
 <button id="navbtn" aria-expanded="false" aria-controls="nav">Indice del corso</button>
@@ -332,6 +371,83 @@ function panelHTML(it, st, next) {
   }
 }
 
+/* ---------- simulatore di memoria ---------- */
+const SIM_TAG = { moved: "spostata", dropped: "eliminata", uninit: "senza valore", ended: "prestito finito", dangling: "pendente" };
+function simHTML(ids) {
+  return `<section class="simw" aria-labelledby="sim-h">
+   <h2 id="sim-h">Guarda cosa succede in memoria</h2>
+   <p class="simcap">Schema concettuale: semplifica la memoria reale, che il compilatore può riorganizzare.</p>
+   <div class="sim" id="sim">
+    ${ids.length > 1 ? `<div class="simtabs" role="tablist">${ids.map((id, i) => `<button role="tab" data-sim="${id}" aria-selected="${i == 0}">${esc(SIMS[id].title)}</button>`).join("")}</div>` : ""}
+    <div class="simg">
+     <pre class="simcode" id="simcode"></pre>
+     <div class="mem" id="mem"><div class="col"><h4>Stack</h4><div id="memst"></div></div><div class="col"><h4>Heap</h4><div id="memhp"></div></div><svg class="arrows" id="arrows" aria-hidden="true"></svg></div>
+    </div>
+    <div class="simnote" aria-live="polite"><p id="simnote"></p><pre class="errs" id="simerr" hidden></pre></div>
+    <div class="simbar"><button id="simprev">← Indietro</button><span id="simpos"></span><button class="pri" id="simnext">Avanti →</button></div>
+   </div>
+  </section>`;
+}
+function varHTML(v) {
+  const live = !v.st || v.st == "dangling";
+  const pt = live ? `<i class="pt" data-to="${v.to}"></i>` : `<i class="pt off"></i>`;
+  const f = v.k == "s" ? `<span>ptr${pt}</span><span>len ${v.len}</span><span>cap ${v.cap}</span>`
+    : v.k == "r" ? (v.st == "uninit" ? "<span>?</span>" : `<span>ptr${pt}</span>`)
+    : `<span>${esc(v.v)}</span>`;
+  return `<div class="var ${v.st || ""}" data-id="v-${v.n}"><div class="vh"><b>${esc(v.n)}</b><span>${esc(v.ty)}</span></div><div class="fs">${f}</div>${v.st ? `<span class="tag">${SIM_TAG[v.st]}</span>` : ""}</div>`;
+}
+function heapHTML(h) {
+  const cells = h.c.map(c => `<span class="cell">${esc(c)}</span>`).join("") + '<span class="cell e"></span>'.repeat(Math.max(0, h.cap - h.c.length));
+  return `<div class="blk ${h.st || ""}" data-id="h-${h.id}"><div class="cells">${cells}</div>${h.st ? '<span class="tag">liberata</span>' : ""}</div>`;
+}
+let simRO = null;
+function bindSim(ids) {
+  if (simRO) { simRO.disconnect(); simRO = null; }
+  const box = $("#sim"); if (!box) return;
+  let id = ids[0], i = 0;
+  const mem = $("#mem"), svg = $("#arrows");
+  const arrows = () => {
+    const m = mem.getBoundingClientRect();
+    svg.setAttribute("width", m.width); svg.setAttribute("height", m.height);
+    let d = `<defs>${["ok", "bad"].map(k => `<marker id="ah-${k}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="${k}"/></marker>`).join("")}</defs>`;
+    mem.querySelectorAll(".pt[data-to]").forEach(p => {
+      const t = mem.querySelector(`[data-id="${p.dataset.to}"]`); if (!t) return;
+      const a = p.getBoundingClientRect(), b = t.getBoundingClientRect();
+      const bad = p.closest(".var").classList.contains("dangling") || t.classList.contains("freed") || t.classList.contains("dropped");
+      const sx = a.left + a.width / 2 - m.left, sy = a.top + a.height / 2 - m.top;
+      let path;
+      if (p.dataset.to.startsWith("h-")) {
+        const tx = b.left - m.left - 2, ty = b.top + Math.min(b.height / 2, 22) - m.top, mx = (sx + tx) / 2;
+        path = `M${sx} ${sy}C${mx} ${sy},${mx} ${ty},${tx} ${ty}`;
+      } else {
+        const tx = b.right - m.left + 2, ty = b.top + b.height / 2 - m.top, cx = Math.max(sx, tx) + 46;
+        path = `M${sx} ${sy}C${cx} ${sy},${cx} ${ty},${tx} ${ty}`;
+      }
+      d += `<path d="${path}" class="${bad ? "bad" : "ok"}" marker-end="url(#ah-${bad ? "bad" : "ok"})"/>`;
+    });
+    svg.innerHTML = d;
+  };
+  const draw = () => {
+    const sc = SIMS[id], st = sc.steps[i];
+    $("#simcode").innerHTML = sc.code.map((l, k) => `<span class="ln${k == st.hl ? " cur" : ""}">${hl(l) || " "}</span>`).join("");
+    $("#memst").innerHTML = st.vars.map(varHTML).join("") || '<p class="empty">vuoto</p>';
+    $("#memhp").innerHTML = st.heap.map(heapHTML).join("") || '<p class="empty">vuoto</p>';
+    $("#simnote").textContent = st.note;
+    const e = $("#simerr"); e.hidden = !st.err; e.textContent = st.err || "";
+    $("#simpos").textContent = `Passo ${i + 1} di ${sc.steps.length}`;
+    $("#simprev").disabled = i == 0;
+    $("#simnext").textContent = i == sc.steps.length - 1 ? "Ricomincia ↺" : "Avanti →";
+    box.querySelectorAll("[data-sim]").forEach(b => b.setAttribute("aria-selected", b.dataset.sim == id));
+    arrows();
+  };
+  $("#simprev").onclick = () => { if (i > 0) { i--; draw(); } };
+  $("#simnext").onclick = () => { i = i < SIMS[id].steps.length - 1 ? i + 1 : 0; draw(); };
+  box.querySelectorAll("[data-sim]").forEach(b => b.onclick = () => { id = b.dataset.sim; i = 0; draw(); });
+  simRO = new ResizeObserver(arrows); simRO.observe(mem);
+  if (document.fonts) document.fonts.ready.then(() => { if (mem.isConnected) arrows(); });
+  draw();
+}
+
 function lessonView(id) {
   const i = LESSONS.findIndex(l => l.id == id), l = LESSONS[i];
   const nextL = LESSONS[i + 1], prevL = LESSONS[i - 1];
@@ -339,9 +455,11 @@ function lessonView(id) {
   $("#main").innerHTML = `<p class="crumb">Le basi · lezione ${i + 1} di ${LESSONS.length}</p>
    <h1>${esc(l.title)}</h1>
    <div class="two"><div class="theory">${l.theory}</div>${codeBox("Esempio", l.example)}</div>
+   ${l.sim ? simHTML(l.sim) : ""}
    ${exerciseHTML(l, l.id)}
    <div class="nav2">${prevL ? `<a class="btn" href="#lezione-${prevL.id}">← ${esc(prevL.title)}</a>` : "<span></span>"}${nextL ? `<a class="btn" href="#lezione-${nextL.id}">${esc(nextL.title)} →</a>` : `<a class="btn" href="#progetto-${PROJECTS[0].id}">Progetti guidati →</a>`}</div>`;
   bindExercise(l, l.id, next);
+  if (l.sim) bindSim(l.sim);
 }
 
 function projectView(id) {

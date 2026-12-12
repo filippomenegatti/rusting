@@ -125,6 +125,169 @@ fn main() {
     println!("parole lunghe: {lunghe}");
     println!("{}", urlate.join(" "));
 }` },
+{ key: "memoria", pass: false, why: "derive di Clone senza Copy: rosso viene spostata", code: `#[derive(Clone)]
+struct Colore {
+    r: u8,
+    g: u8,
+    b: u8,
+}
+
+fn main() {
+    let rosso = Colore { r: 255, g: 0, b: 0 };
+    let copia = rosso;
+    println!("rosso: {} {} {}", rosso.r, rosso.g, rosso.b);
+    println!("copia: {} {} {}", copia.r, copia.g, copia.b);
+
+    let nome = String::from("Ferris");
+    let altro = nome.clone();
+    println!("{nome} e {altro}");
+}` },
+{ key: "memoria", pass: true, why: "variante con to_string e derive su più righe di attributi", code: `#[derive(Debug, Clone, Copy, PartialEq)]
+struct Colore {
+    r: u8,
+    g: u8,
+    b: u8,
+}
+
+fn main() {
+    let rosso = Colore { r: 255, g: 0, b: 0 };
+    let copia = rosso;
+    println!("rosso: {} {} {}", rosso.r, rosso.g, rosso.b);
+    println!("copia: {} {} {}", copia.r, copia.g, copia.b);
+
+    let nome = String::from("Ferris");
+    let altro = nome.to_string();
+    println!("{nome} e {altro}");
+}` },
+{ key: "prestiti", pass: true, why: "variante con copied()", code: `fn azzera_negativi(v: &mut Vec<i32>) {
+    for x in v.iter_mut() {
+        if *x < 0 { *x = 0; }
+    }
+}
+
+fn main() {
+    let mut temperature = vec![3, -2, 7, -5, 1];
+    let piu_grande = temperature.iter().copied().max().unwrap();
+    azzera_negativi(&mut temperature);
+    println!("massima: {piu_grande}");
+    println!("{:?}", temperature);
+}` },
+{ key: "prestiti", pass: false, why: "compila spostando le righe, ma non copia il valore come chiede l'esercizio", code: `fn azzera_negativi(v: &mut Vec<i32>) {
+    for x in v.iter_mut() {
+        if *x < 0 { *x = 0; }
+    }
+}
+
+fn main() {
+    let mut temperature = vec![3, -2, 7, -5, 1];
+    let piu_grande = temperature.iter().max().unwrap();
+    println!("massima: {piu_grande}");
+    azzera_negativi(&mut temperature);
+    println!("{:?}", temperature);
+}` },
+{ key: "generics", pass: true, why: "variante con where e risultato &T", code: `use std::fmt::Display;
+
+fn massimo<T>(v: &[T]) -> &T
+where
+    T: PartialOrd,
+{
+    let mut max = &v[0];
+    for x in v {
+        if x > max { max = x; }
+    }
+    max
+}
+
+struct Coppia<T> {
+    a: T,
+    b: T,
+}
+
+impl<T: PartialOrd + Display> Coppia<T> {
+    fn maggiore(&self) -> &T {
+        if self.b > self.a { &self.b } else { &self.a }
+    }
+}
+
+fn main() {
+    println!("{}", massimo(&[4, 9, 2]));
+    println!("{}", massimo(&[1.5, -3.0, 0.5]));
+    println!("{}", massimo(&['r', 'u', 's', 't']));
+    let c = Coppia { a: "mela", b: "pera" };
+    println!("maggiore: {}", c.maggiore());
+}` },
+{ key: "generics", pass: false, why: "manca il bound PartialOrd", code: `use std::fmt::Display;
+
+fn massimo<T: Copy>(v: &[T]) -> T {
+    let mut max = v[0];
+    for &x in v {
+        if x > max { max = x; }
+    }
+    max
+}
+
+struct Coppia<T> {
+    a: T,
+    b: T,
+}
+
+impl<T: PartialOrd + Display> Coppia<T> {
+    fn maggiore(&self) -> &T {
+        if self.a >= self.b { &self.a } else { &self.b }
+    }
+}
+
+fn main() {
+    println!("{}", massimo(&[4, 9, 2]));
+    println!("{}", massimo(&[1.5, -3.0, 0.5]));
+    println!("{}", massimo(&['r', 'u', 's', 't']));
+    let c = Coppia { a: "mela", b: "pera" };
+    println!("maggiore: {}", c.maggiore());
+}` },
+{ key: "lifetimes", pass: true, why: "variante con impl Citazione<'_> e nomi di lifetime diversi", code: `struct Citazione<'t> {
+    autore: &'t str,
+    testo: &'t str,
+}
+
+impl Citazione<'_> {
+    fn mostra(&self) -> String {
+        format!("{}: {}", self.autore, self.testo)
+    }
+}
+
+fn piu_breve<'x>(x: &'x str, y: &'x str) -> &'x str {
+    if x.len() <= y.len() { x } else { y }
+}
+
+fn main() {
+    let romanzo = String::from("Chiamatemi Ismaele. Alcuni anni fa...");
+    let frase = romanzo.split('.').next().unwrap();
+    let c = Citazione { autore: "Melville", testo: frase };
+    println!("{}", c.mostra());
+    println!("{}", piu_breve("borrow", "lifetime"));
+}` },
+{ key: "lifetimes", pass: false, why: "lifetime solo sulla struct, manca in piu_breve", code: `struct Citazione<'a> {
+    autore: &'a str,
+    testo: &'a str,
+}
+
+impl<'a> Citazione<'a> {
+    fn mostra(&self) -> String {
+        format!("{}: {}", self.autore, self.testo)
+    }
+}
+
+fn piu_breve(x: &str, y: &str) -> &str {
+    if x.len() <= y.len() { x } else { y }
+}
+
+fn main() {
+    let romanzo = String::from("Chiamatemi Ismaele. Alcuni anni fa...");
+    let frase = romanzo.split('.').next().unwrap();
+    let c = Citazione { autore: "Melville", testo: frase };
+    println!("{}", c.mostra());
+    println!("{}", piu_breve("borrow", "lifetime"));
+}` },
 { key: "ascii-3", pass: true, why: "variante con le chiamate dentro println!", code: `fn riga(c: char, n: usize) -> String {
     c.to_string().repeat(n)
 }

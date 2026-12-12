@@ -53,6 +53,16 @@ for (const f of FIXTURES) {
   if (v.done !== f.pass) fail(f.key, `caso "${f.why}": atteso ${f.pass ? "accettato" : "rifiutato"}, ottenuto ${v.kind}`);
 }
 
+// Coerenza del simulatore: scenari esistenti, righe evidenziate valide, frecce verso elementi presenti.
+const SIMS = require("./sim.js");
+for (const l of LESSONS) for (const id of l.sim || []) if (!SIMS[id]) fail(l.id, "scenario del simulatore inesistente:", id);
+for (const [id, sc] of Object.entries(SIMS)) sc.steps.forEach((st, k) => {
+  if (!(st.hl >= 0 && st.hl < sc.code.length)) fail("simulatore", id, "passo", k + 1, "evidenzia una riga inesistente");
+  const ids = new Set([...st.vars.map(v => "v-" + v.n), ...st.heap.map(h => "h-" + h.id)]);
+  for (const v of st.vars) if (v.k != "i" && (!v.st || v.st == "dangling") && !ids.has(v.to)) fail("simulatore", id, "passo", k + 1, v.n, "punta a", v.to, "che non c'è");
+  if (!st.note) fail("simulatore", id, "passo", k + 1, "senza spiegazione");
+});
+
 const shapes = ["compile", "runtime", "output", "goals", "ok"];
 for (const s of shapes) if (!seen.has(s)) fail("nessun caso di prova copre l'esito", s);
 

@@ -233,12 +233,82 @@ Fizz
 FizzBuzz`
 },
 {
+id: "memoria", title: "Stack, heap e copie", short: "dove vivono i dati, Copy e Clone",
+sim: ["copy", "move", "clone"],
+theory: `<p>Un programma usa due zone di memoria. Lo <strong>stack</strong> è veloce e ordinato: ci finiscono i valori di dimensione nota e fissa, come <code>i32</code>, <code>bool</code>, <code>char</code> o una tupla di numeri. Quando una funzione termina, le sue variabili sullo stack spariscono tutte insieme.</p>
+<p>Lo <strong>heap</strong> serve per i dati che possono crescere, o la cui dimensione si conosce solo durante l'esecuzione: il testo di una <code>String</code>, gli elementi di un <code>Vec</code>. Una <code>String</code> è fatta di due parti: sullo stack tre numeri (un puntatore al testo, la lunghezza e la capacità), nello heap i byte del testo.</p>
+<p>Per questo assegnare una <code>String</code> non la copia: si copiano i tre numeri, e la proprietà del testo passa alla nuova variabile. È il <em>move</em>, che vedrai meglio nella prossima lezione. I tipi che vivono interamente sullo stack implementano invece il trait <code>Copy</code> e vengono copiati in automatico.</p>
+<p>Puoi rendere <code>Copy</code> anche una tua struct con <code>#[derive(Clone, Copy)]</code>, purché tutti i suoi campi siano <code>Copy</code>: una struct che contiene una <code>String</code> non può esserlo. Per tutto il resto c'è <code>.clone()</code>, una copia esplicita che duplica anche i dati nello heap.</p>`,
+example: `#[derive(Debug, Clone, Copy)]
+struct Punto {
+    x: i32,
+    y: i32,
+}
+
+fn main() {
+    let a = 5;
+    let b = a; // i32 è Copy: a resta valida
+    println!("{a} {b}");
+
+    let p = Punto { x: 1, y: 2 };
+    let q = p; // Punto è Copy grazie al derive
+    println!("{:?} {:?}", p, q);
+
+    let s = String::from("heap");
+    let t = s.clone(); // copia esplicita, anche del testo
+    println!("{s} {t} ({} byte)", s.len());
+}`,
+task: `Il programma non compila: <code>rosso</code> e <code>nome</code> vengono spostati e poi riusati. Rendi <code>Colore</code> copiabile con un <code>derive</code>, e usa <code>.clone()</code> per la <code>String</code>.`,
+starter: `// TODO: aggiungi #[derive(Clone, Copy)] subito sopra la struct
+struct Colore {
+    r: u8,
+    g: u8,
+    b: u8,
+}
+
+fn main() {
+    let rosso = Colore { r: 255, g: 0, b: 0 };
+    let copia = rosso;
+    println!("rosso: {} {} {}", rosso.r, rosso.g, rosso.b);
+    println!("copia: {} {} {}", copia.r, copia.g, copia.b);
+
+    let nome = String::from("Ferris");
+    // TODO: fai in modo che nome resti utilizzabile (usa .clone())
+    let altro = nome;
+    println!("{nome} e {altro}");
+}`,
+solution: `#[derive(Clone, Copy)]
+struct Colore {
+    r: u8,
+    g: u8,
+    b: u8,
+}
+
+fn main() {
+    let rosso = Colore { r: 255, g: 0, b: 0 };
+    let copia = rosso;
+    println!("rosso: {} {} {}", rosso.r, rosso.g, rosso.b);
+    println!("copia: {} {} {}", copia.r, copia.g, copia.b);
+
+    let nome = String::from("Ferris");
+    let altro = nome.clone();
+    println!("{nome} e {altro}");
+}`,
+checks: [
+ [/#\[derive\([^)]*\bCopy\b[^)]*\)\]\s*struct\s+Colore/, "Colore è Copy", "Scrivi #[derive(Clone, Copy)] subito sopra struct Colore: Copy richiede anche Clone."],
+ [/let\s+altro\s*=\s*nome\s*\.\s*(clone|to_string|to_owned)\s*\(\s*\)/, "nome viene copiato in modo esplicito", "let altro = nome.clone(); duplica anche il testo nello heap."]
+],
+out: `rosso: 255 0 0
+copia: 255 0 0
+Ferris e Ferris`
+},
+{
 id: "ownership", title: "Ownership e prestiti", short: "move, clone, & e &mut",
+sim: ["move", "borrow"],
 theory: `<p>L'ownership è l'idea che rende Rust unico: gestisce la memoria senza garbage collector e senza <code>free</code> manuale. Tre regole:</p>
 <ul><li>ogni valore ha un solo <strong>proprietario</strong>;</li><li>il proprietario può cambiare, ma ce n'è sempre uno solo alla volta;</li><li>quando il proprietario esce dal suo blocco, il valore viene liberato.</li></ul>
 <p>Con <code>let b = a;</code> una <code>String</code> viene <strong>spostata</strong> (move): da lì in poi <code>a</code> non è più utilizzabile. Lo stesso succede quando la passi a una funzione. I tipi semplici come gli interi vengono invece copiati. Per una copia esplicita c'è <code>.clone()</code>.</p>
 <p>Spesso vuoi solo <strong>prestare</strong> un valore: <code>&amp;s</code> è un riferimento in sola lettura (puoi averne quanti vuoi), <code>&amp;mut s</code> permette di modificarlo (uno alla volta, e il valore stesso deve essere <code>mut</code>). Il compilatore che controlla queste regole si chiama <em>borrow checker</em>.</p>
-<p>Un prestito dura fino al suo <strong>ultimo utilizzo</strong>, non per forza fino alla fine del blocco: un prestito condiviso e uno mutabile possono stare nello stesso blocco, purché non si sovrappongano.</p>
 <p>L'esempio usa <code>&amp;String</code> per mostrare il prestito di una <code>String</code>. Quando una funzione deve solo leggere un testo, però, è meglio <code>&amp;str</code>: accetta sia una <code>String</code> prestata sia un letterale come <code>"ciao"</code>. Nell'esercizio userai questa forma.</p>`,
 example: `fn lunghezza(s: &String) -> usize {
     s.len()
@@ -297,6 +367,67 @@ checks: [
  [/urla\s*\(\s*&\s*mut\s+frase\s*\)/, "Passi &mut frase", "Chiama urla(&mut frase)."]
 ],
 out: `ownership!!!: 3 vocali`
+},
+{
+id: "prestiti", title: "Prestiti mutabili e borrow checker", short: "& contro &mut, durata dei prestiti",
+sim: ["conflitto", "nll"],
+theory: `<p>Le regole dei prestiti si riassumono in una frase: in ogni momento puoi avere <strong>molti riferimenti in lettura</strong> (<code>&amp;T</code>) <strong>oppure un solo riferimento mutabile</strong> (<code>&amp;mut T</code>), mai entrambi insieme.</p>
+<p>Il motivo è concreto. Se tieni un riferimento al primo elemento di un <code>Vec</code> e intanto aggiungi elementi, il vettore potrebbe dover spostare i suoi dati in un buffer più grande: il riferimento punterebbe a memoria già liberata. In C questo è un bug silenzioso, in Rust è un errore di compilazione (E0502).</p>
+<p>Un prestito dura dal momento in cui lo crei fino al suo <strong>ultimo utilizzo</strong>, non per forza fino alla fine del blocco. Spesso basta spostare una riga, oppure copiare il valore che ti serve (con un <code>i32</code>, <code>*riferimento</code> ne fa una copia), per far finire il prestito prima della modifica.</p>
+<p>Una funzione che deve modificare un dato senza prenderne possesso riceve <code>&amp;mut</code>. Per arrivare al valore attraverso il riferimento si usa <code>*</code>: <code>*x = 0</code>.</p>`,
+example: `fn raddoppia_tutti(v: &mut Vec<i32>) {
+    for x in v.iter_mut() {
+        *x *= 2;
+    }
+}
+
+fn main() {
+    let mut numeri = vec![1, 2, 3];
+
+    let primo = &numeri[0];
+    println!("primo: {primo}"); // ultimo uso di primo: il prestito finisce qui
+
+    numeri.push(4); // ora si può modificare
+    raddoppia_tutti(&mut numeri);
+    println!("{:?}", numeri);
+}`,
+task: `Il programma non compila (E0502): <code>piu_grande</code> è un riferimento dentro il vettore, ancora in uso quando lo modifichi. Trasformalo in una copia del valore e completa <code>azzera_negativi</code>.`,
+starter: `fn azzera_negativi(v: &mut Vec<i32>) {
+    // TODO: con v.iter_mut() porta a 0 ogni elemento negativo
+    //       suggerimento: if *x < 0 { *x = 0; }
+}
+
+fn main() {
+    let mut temperature = vec![3, -2, 7, -5, 1];
+    // TODO: questo è un riferimento (&i32) che resta in uso fino al println!
+    //       trasformalo in una copia: let piu_grande = *temperature.iter().max().unwrap();
+    let piu_grande = temperature.iter().max().unwrap();
+    azzera_negativi(&mut temperature);
+    println!("massima: {piu_grande}");
+    println!("{:?}", temperature);
+}`,
+solution: `fn azzera_negativi(v: &mut Vec<i32>) {
+    for x in v.iter_mut() {
+        if *x < 0 {
+            *x = 0;
+        }
+    }
+}
+
+fn main() {
+    let mut temperature = vec![3, -2, 7, -5, 1];
+    let piu_grande = *temperature.iter().max().unwrap();
+    azzera_negativi(&mut temperature);
+    println!("massima: {piu_grande}");
+    println!("{:?}", temperature);
+}`,
+checks: [
+ [/let\s+piu_grande\s*(:\s*i32\s*)?=\s*(\*\s*temperature\s*\.\s*iter\s*\(\s*\)\s*\.\s*max\s*\(\s*\)\s*\.\s*unwrap\s*\(\s*\)|temperature\s*\.\s*iter\s*\(\s*\)\s*\.\s*(copied|cloned)\s*\(\s*\)\s*\.\s*max\s*\(\s*\)\s*\.\s*unwrap\s*\(\s*\)|\*\s*temperature\s*\.\s*iter\s*\(\s*\)\s*\.\s*max\s*\(\s*\)\s*\.\s*expect\s*\()/, "piu_grande è una copia, non un prestito", "Aggiungi * davanti: let piu_grande = *temperature.iter().max().unwrap();"],
+ [/\.\s*iter_mut\s*\(\s*\)/, "Usa iter_mut", "for x in v.iter_mut() { … }"],
+ [/\*\s*\w+\s*=\s*0/, "Modifica attraverso il riferimento", "*x = 0 cambia l'elemento a cui x punta."]
+],
+out: `massima: 7
+[3, 0, 7, 0, 1]`
 },
 {
 id: "struct", title: "Struct e metodi", short: "struct, impl, self",
@@ -755,6 +886,182 @@ checks: [
 out: `Il punto è (3, -1)
 area = 4
 area = 3.14`
+},
+{
+id: "generics", title: "Generics", short: "tipi parametrici e trait bound",
+theory: `<p>I <strong>generics</strong> ti permettono di scrivere una funzione o una struct una volta sola per molti tipi. <code>fn primo&lt;T&gt;(v: &amp;[T]) -&gt; &amp;T</code> funziona con numeri, stringhe o qualunque altra cosa: <code>T</code> è un segnaposto per un tipo.</p>
+<p><code>&amp;[T]</code> è una <em>slice</em>: una vista su una sequenza di elementi, che accetta sia un <code>&amp;Vec&lt;T&gt;</code> sia un array.</p>
+<p>Spesso serve sapere qualcosa di <code>T</code>: per confrontare due valori deve implementare <code>PartialOrd</code>, per stamparli <code>Display</code>, per copiarli <code>Copy</code>. Questi requisiti si chiamano <strong>trait bound</strong> e si scrivono <code>&lt;T: PartialOrd + Display&gt;</code>. Quando sono lunghi si spostano in una clausola <code>where</code> dopo la firma. Senza il bound giusto il compilatore rifiuta il codice: non può sapere che due <code>T</code> qualunque si possano confrontare.</p>
+<p>Anche le struct possono essere generiche: <code>struct Coppia&lt;T&gt; { a: T, b: T }</code>, con i metodi in <code>impl&lt;T&gt; Coppia&lt;T&gt;</code>. Rust genera una versione specializzata per ogni tipo che usi davvero (si chiama monomorfizzazione), quindi i generics non rallentano il programma.</p>`,
+example: `use std::fmt::Display;
+
+fn primo<T>(v: &[T]) -> &T {
+    &v[0]
+}
+
+fn stampa_tutti<T: Display>(v: &[T]) {
+    for x in v {
+        print!("[{x}] ");
+    }
+    println!();
+}
+
+struct Scatola<T> {
+    contenuto: T,
+}
+
+impl<T: Display> Scatola<T> {
+    fn descrivi(&self) -> String {
+        format!("una scatola con {}", self.contenuto)
+    }
+}
+
+fn main() {
+    println!("{}", primo(&[3, 1, 2]));
+    println!("{}", primo(&vec!["a", "b"]));
+    stampa_tutti(&[1.5, 2.5]);
+    let s = Scatola { contenuto: 42 };
+    println!("{}", s.descrivi());
+}`,
+task: `Scrivi <code>massimo</code>, una funzione generica che trova il valore più grande in una slice di qualunque tipo confrontabile, e il metodo <code>maggiore</code> della struct generica <code>Coppia</code>.`,
+starter: `use std::fmt::Display;
+
+// TODO: fn massimo<T: PartialOrd + Copy>(v: &[T]) -> T
+//       parti da let mut max = v[0]; e scorri gli elementi con for &x in v
+
+struct Coppia<T> {
+    a: T,
+    b: T,
+}
+
+impl<T: PartialOrd + Display> Coppia<T> {
+    // TODO: fn maggiore(&self) -> &T
+    //       restituisci &self.a se a >= b, altrimenti &self.b
+}
+
+fn main() {
+    println!("{}", massimo(&[4, 9, 2]));
+    println!("{}", massimo(&[1.5, -3.0, 0.5]));
+    println!("{}", massimo(&['r', 'u', 's', 't']));
+    let c = Coppia { a: "mela", b: "pera" };
+    println!("maggiore: {}", c.maggiore());
+}`,
+solution: `use std::fmt::Display;
+
+fn massimo<T: PartialOrd + Copy>(v: &[T]) -> T {
+    let mut max = v[0];
+    for &x in v {
+        if x > max {
+            max = x;
+        }
+    }
+    max
+}
+
+struct Coppia<T> {
+    a: T,
+    b: T,
+}
+
+impl<T: PartialOrd + Display> Coppia<T> {
+    fn maggiore(&self) -> &T {
+        if self.a >= self.b { &self.a } else { &self.b }
+    }
+}
+
+fn main() {
+    println!("{}", massimo(&[4, 9, 2]));
+    println!("{}", massimo(&[1.5, -3.0, 0.5]));
+    println!("{}", massimo(&['r', 'u', 's', 't']));
+    let c = Coppia { a: "mela", b: "pera" };
+    println!("maggiore: {}", c.maggiore());
+}`,
+checks: [
+ [/fn\s+massimo\s*<\s*T\b[^>]*>\s*\(\s*\w+\s*:\s*&\s*\[\s*T\s*\]\s*\)\s*->\s*&?\s*T\b/, "massimo è generica su T", "fn massimo<T: PartialOrd + Copy>(v: &[T]) -> T"],
+ [/fn\s+massimo\s*<\s*T\s*:[^>]*PartialOrd|fn\s+massimo[^{]*\bwhere\b[^{]*PartialOrd/, "T ha il bound PartialOrd", "Per usare > su due T serve il bound: <T: PartialOrd + Copy>."],
+ [/fn\s+maggiore\s*\(\s*&\s*self\s*\)\s*->\s*&\s*T\b/, "maggiore restituisce &T", "fn maggiore(&self) -> &T { … }"]
+],
+out: `9
+1.5
+u
+maggiore: pera`
+},
+{
+id: "lifetimes", title: "Lifetimes", short: "quanto vive un riferimento",
+sim: ["dangling"],
+theory: `<p>Ogni riferimento ha una <strong>lifetime</strong>: il tratto di programma in cui è valido. Il borrow checker garantisce che un riferimento non viva più a lungo del valore a cui punta, così non esistono puntatori pendenti (<em>dangling</em>).</p>
+<p>Quasi sempre Rust deduce le lifetime da solo. Te le chiede quando una funzione riceve più riferimenti e ne restituisce uno: da quale dipende il risultato? Lo dici con un parametro di lifetime, scritto con un apostrofo. <code>fn piu_lunga&lt;'a&gt;(x: &amp;'a str, y: &amp;'a str) -&gt; &amp;'a str</code> significa: il risultato resta valido finché lo sono sia <code>x</code> sia <code>y</code>.</p>
+<p>Le annotazioni non cambiano quanto vivono i valori. Descrivono le relazioni tra i riferimenti, e il compilatore controlla che il codice le rispetti.</p>
+<p>Anche una struct che contiene un riferimento ha bisogno di una lifetime: <code>struct Estratto&lt;'a&gt; { testo: &amp;'a str }</code> dice che un <code>Estratto</code> non può sopravvivere al testo da cui è preso. La lifetime speciale <code>'static</code> indica dati che durano per tutto il programma, come i letterali stringa.</p>`,
+example: `fn piu_lunga<'a>(x: &'a str, y: &'a str) -> &'a str {
+    if x.len() >= y.len() { x } else { y }
+}
+
+fn main() {
+    let a = String::from("ownership");
+    {
+        let b = String::from("borrow");
+        let risultato = piu_lunga(&a, &b);
+        println!("la più lunga è {risultato}"); // a e b sono vive: ok
+    }
+    let saluto: &'static str = "dura quanto il programma";
+    println!("{saluto}");
+}`,
+task: `Aggiungi le lifetime che mancano: la struct <code>Citazione</code> contiene due riferimenti, e <code>piu_breve</code> riceve due riferimenti e ne restituisce uno.`,
+starter: `// TODO: aggiungi una lifetime: struct Citazione<'a> { autore: &'a str, testo: &'a str }
+struct Citazione {
+    autore: &str,
+    testo: &str,
+}
+
+// TODO: anche il blocco impl ne ha bisogno: impl<'a> Citazione<'a>
+impl Citazione {
+    fn mostra(&self) -> String {
+        format!("{}: {}", self.autore, self.testo)
+    }
+}
+
+// TODO: serve <'a> su entrambi i parametri e sul risultato
+fn piu_breve(x: &str, y: &str) -> &str {
+    if x.len() <= y.len() { x } else { y }
+}
+
+fn main() {
+    let romanzo = String::from("Chiamatemi Ismaele. Alcuni anni fa...");
+    let frase = romanzo.split('.').next().unwrap();
+    let c = Citazione { autore: "Melville", testo: frase };
+    println!("{}", c.mostra());
+    println!("{}", piu_breve("borrow", "lifetime"));
+}`,
+solution: `struct Citazione<'a> {
+    autore: &'a str,
+    testo: &'a str,
+}
+
+impl<'a> Citazione<'a> {
+    fn mostra(&self) -> String {
+        format!("{}: {}", self.autore, self.testo)
+    }
+}
+
+fn piu_breve<'a>(x: &'a str, y: &'a str) -> &'a str {
+    if x.len() <= y.len() { x } else { y }
+}
+
+fn main() {
+    let romanzo = String::from("Chiamatemi Ismaele. Alcuni anni fa...");
+    let frase = romanzo.split('.').next().unwrap();
+    let c = Citazione { autore: "Melville", testo: frase };
+    println!("{}", c.mostra());
+    println!("{}", piu_breve("borrow", "lifetime"));
+}`,
+checks: [
+ [/struct\s+Citazione\s*<\s*'(\w+)\s*>\s*\{(?=[^}]*autore\s*:\s*&\s*'\w+\s+str)(?=[^}]*testo\s*:\s*&\s*'\w+\s+str)/, "Citazione ha una lifetime", "struct Citazione<'a> { autore: &'a str, testo: &'a str }"],
+ [/impl\s*(<\s*'\w+\s*>\s*Citazione\s*<\s*'\w+\s*>|Citazione\s*<\s*'_\s*>)/, "Il blocco impl dichiara la lifetime", "impl<'a> Citazione<'a> { … }"],
+ [/fn\s+piu_breve\s*<\s*'(\w+)\s*>\s*\(\s*\w+\s*:\s*&\s*'\1\s+str\s*,\s*\w+\s*:\s*&\s*'\1\s+str\s*\)\s*->\s*&\s*'\1\s+str/, "piu_breve lega parametri e risultato", "fn piu_breve<'a>(x: &'a str, y: &'a str) -> &'a str"]
+],
+out: `Melville: Chiamatemi Ismaele
+borrow`
 },
 {
 id: "iteratori", title: "Iteratori e closure", short: "map, filter, collect",

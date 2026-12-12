@@ -11,7 +11,10 @@ const Verify = (() => {
   const norm = s => String(s ?? "").replace(/\r\n/g, "\n").split("\n").map(l => l.replace(/\s+$/, "")).join("\n").replace(/\n+$/, "");
 
   // Toglie dalle diagnostiche le righe di avanzamento di Cargo.
-  const cleanErr = s => String(s ?? "").split("\n").filter(l => !/^\s*(Compiling|Finished|Running) /.test(l)).join("\n").trim();
+  // Toglie le righe di Cargo e i blocchi di warning: a chi impara serve vedere prima l'errore vero.
+  const cleanErr = s => String(s ?? "").split("\n").filter(l => !/^\s*(Compiling|Finished|Running) /.test(l)).join("\n")
+    .split(/\n\s*\n/).map(b => /^\s*warning\b/.test(b) ? b.split("\n").filter(l => /^error\b/.test(l)).join("\n") : b)
+    .filter(b => b.trim()).join("\n\n").trim();
 
   const goals = (it, code) => { const c = strip(code); return it.checks.map(ch => ch[0].test(c)); };
 
@@ -35,7 +38,38 @@ const Verify = (() => {
     return { ...base, kind: goalsOk ? "ok" : "goals", done: goalsOk };
   }
 
-  return { EDITION, strip, norm, cleanErr, goals, fromPlayground, verdict };
+  // Legge l'output di cargo test: esito di ogni test e messaggio di chi fallisce.
+  function parseTests(stdout) {
+    const out = String(stdout ?? ""), results = [];
+    for (const m of out.matchAll(/^test (\S+) \.\.\. (ok|FAILED)$/gm)) {
+      const name = m[1], ok = m[2] == "ok";
+      let msg = "";
+      if (!ok) {
+        const i = out.indexOf("---- " + name + " stdout ----");
+        if (i >= 0) {
+          const lines = out.slice(i).split("\n").slice(1);
+          const k = lines.findIndex(l => /panicked at/.test(l));
+          if (k >= 0) msg = lines.slice(k + 1).filter((l, j, a) => !/^note:/.test(l) && !a.slice(0, j + 1).some(x => /^note:|^\s*$/.test(x))).join("\n").trim();
+        }
+      }
+      results.push({ name, ok, msg });
+    }
+    const sum = out.match(/test result: (ok|FAILED)\. (\d+) passed; (\d+) failed/);
+    return { results, summary: !!sum, allOk: !!sum && sum[1] == "ok" };
+  }
+
+  // Esercizi con test: superato solo se compila e passano tutti i test previsti.
+  function verdictTests(it, run) {
+    const expected = (it.tests.match(/#\[test\]/g) || []).length;
+    if (!run || run.status == "unavailable") return { kind: "preliminare", done: false };
+    if (run.status == "compile_error") return { kind: "compile", done: false };
+    const t = parseTests(run.stdout);
+    if (!t.summary) return { kind: "runtime", done: false };
+    const done = t.allOk && t.results.length == expected && t.results.every(r => r.ok);
+    return { kind: done ? "ok" : "tests", tests: t.results, expected, done };
+  }
+
+  return { EDITION, strip, norm, cleanErr, goals, fromPlayground, verdict, parseTests, verdictTests };
 })();
 
 if (typeof module !== "undefined") module.exports = Verify;

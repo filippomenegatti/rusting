@@ -288,6 +288,34 @@ fn main() {
     println!("{}", c.mostra());
     println!("{}", piu_breve("borrow", "lifetime"));
 }` },
+{ key: "pratica-fattoriale", pass: false, why: "dimentica il caso limite 0", code: `fn fattoriale(n: u64) -> u64 {
+    if n == 0 {
+        return 0;
+    }
+    (1..=n).product()
+}` },
+{ key: "pratica-fattoriale", pass: true, why: "variante ricorsiva", code: `fn fattoriale(n: u64) -> u64 {
+    if n <= 1 { 1 } else { n * fattoriale(n - 1) }
+}` },
+{ key: "pratica-palindroma", pass: false, why: "rovescia i byte invece dei caratteri: sbaglia con le accentate", code: `fn e_palindroma(s: &str) -> bool {
+    let b: Vec<u8> = s.to_lowercase().bytes().filter(|b| *b != b' ').collect();
+    b.iter().eq(b.iter().rev())
+}` },
+{ key: "pratica-secondo", pass: false, why: "non toglie i doppioni", code: `fn secondo_massimo(v: &[i32]) -> Option<i32> {
+    let mut d = v.to_vec();
+    d.sort();
+    d.iter().rev().nth(1).copied()
+}` },
+{ key: "pratica-pila", pass: false, why: "manca il metodo cima: non compila", code: `struct Pila<T> {
+    elementi: Vec<T>,
+}
+
+impl<T> Pila<T> {
+    fn new() -> Self { Pila { elementi: Vec::new() } }
+    fn push(&mut self, x: T) { self.elementi.push(x); }
+    fn pop(&mut self) -> Option<T> { self.elementi.pop() }
+    fn len(&self) -> usize { self.elementi.len() }
+}` },
 { key: "ascii-3", pass: true, why: "variante con le chiamate dentro println!", code: `fn riga(c: char, n: usize) -> String {
     c.to_string().repeat(n)
 }

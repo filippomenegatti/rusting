@@ -7,6 +7,10 @@ Una web app per imparare Rust in italiano, scrivendo codice.
 - **16 lezioni sulle basi**: variabili, tipi, funzioni, controllo di flusso, stack e heap con `Copy` e `Clone`, ownership, prestiti mutabili e borrow checker, struct, enum e `match`, collezioni, gestione degli errori, trait, generics, lifetimes, iteratori e closure.
 - **Simulatore di memoria**: nelle lezioni su memoria, ownership, prestiti e lifetimes uno schema passo passo mostra stack, heap e riferimenti per move, borrow, clone, `Copy`, conflitti tra prestiti e riferimenti pendenti.
 - **3 progetti guidati da 4 passi ciascuno**: un disegno ASCII, uno scontrino della spesa, un analizzatore di testo con istogramma.
+- **Domande «Prevedi»** in ogni lezione (28 in tutto): prima di scrivere codice, indovini se un frammento compila o cosa stampa, e leggi perché.
+- **8 esercizi di allenamento** senza codice guidato: scrivi la funzione da zero e una serie di test la controlla su input diversi e casi limite. Uno degli esercizi è un programma da correggere, con errori di compilazione e un bug di logica.
+- **Ripasso a intervalli crescenti**: le domande a cui hai risposto tornano dopo 1, 2, 4, 8, 16 e 32 giorni; una risposta sbagliata riporta la domanda a domani.
+- **Indizi graduali** in ogni esercizio, uno alla volta, prima di arrivare alla soluzione completa.
 
 ## Come funziona la verifica
 
@@ -16,7 +20,9 @@ Il pulsante **Verifica** invia il codice al [Rust Playground](https://play.rust-
 2. l'**output** coincide con quello atteso (a meno degli spazi a fine riga);
 3. rispetta gli **obiettivi didattici** dell'esercizio, per esempio "usa la variabile `nome`" o "usa `map` e `collect`".
 
-Gli errori del compilatore vengono mostrati così come li restituisce `rustc`. Se l'output è sbagliato, l'app mette a confronto il tuo output e quello atteso.
+Negli esercizi di allenamento il codice viene compilato insieme ai test (come con `cargo test`): l'esercizio è superato quando passano tutti. Per ogni test fallito l'app mostra il messaggio dell'asserzione, dove `left` è il valore del tuo codice e `right` quello atteso.
+
+Gli errori del compilatore vengono mostrati come li restituisce `rustc`, senza i warning, così l'errore vero è il primo che leggi. Se l'output è sbagliato, l'app mette a confronto il tuo output e quello atteso.
 
 Se il Playground non è raggiungibile (sei offline, va in timeout o risponde con un errore), l'app lo dice esplicitamente. In quel caso mostra solo un *controllo preliminare* della struttura del codice e non segna l'esercizio come completato.
 
@@ -24,7 +30,7 @@ Il Playground è un servizio pubblico del progetto Rust, usato anche da mdBook p
 
 ## Progressi
 
-I progressi (codice scritto, esercizi completati, passo raggiunto nei progetti) restano nel `localStorage` del browser. Con **Esporta** e **Importa**, in fondo all'indice, puoi salvarli in un file JSON e spostarli su un altro dispositivo. L'importazione accetta solo file esportati dall'app e scarta i dati che non riconosce.
+I progressi (codice scritto, esercizi completati, passo raggiunto nei progetti, risposte alle domande e calendario del ripasso) restano nel `localStorage` del browser. Con **Esporta** e **Importa**, in fondo all'indice, puoi salvarli in un file JSON e spostarli su un altro dispositivo. L'importazione accetta solo file esportati dall'app, anche dalle versioni precedenti, e scarta i dati che non riconosce.
 
 ## Struttura
 
@@ -33,8 +39,10 @@ I progressi (codice scritto, esercizi completati, passo raggiunto nei progetti) 
 | `content.js` | Lezioni e progetti: teoria, esempi, codice iniziale, soluzioni, obiettivi didattici |
 | `verify.js` | Logica di verifica condivisa tra app e test |
 | `sim.js` | Scenari del simulatore di memoria |
+| `quiz.js` | Domande «Prevedi» di ogni lezione: compila o no, quale output |
+| `practice.js` | Esercizi di allenamento: consegna, indizi, soluzione e test |
 | `index.src.html` | Interfaccia (HTML, CSS, JS) con il segnaposto `/*DATA*/` |
-| `build.js` | Genera `index.html` inserendo `verify.js`, `sim.js`, `content.js` e `outs.json` |
+| `build.js` | Genera `index.html` inserendo `verify.js`, `sim.js`, `content.js`, `quiz.js`, `practice.js` e `outs.json` |
 | `test.js` | Compila con `rustc` soluzioni, codici iniziali e casi di prova, e controlla gli esiti della verifica |
 | `fixtures.js` | Casi di prova: soluzioni sbagliate da rifiutare e alternative valide da accettare |
 | `outs.json` | Output atteso di ogni esercizio, generato dalle soluzioni di riferimento |
@@ -55,6 +63,8 @@ node build.js --check       # controlla che index.html sia aggiornato
 
 - ogni soluzione di riferimento compili, stampi l'output atteso e superi la verifica;
 - nessun codice iniziale superi già la verifica;
+- ogni soluzione di allenamento superi i suoi test e nessun codice iniziale li superi;
+- ogni domanda «Prevedi» abbia la risposta giusta: il codice viene compilato ed eseguito con `rustc`;
 - ogni caso in `fixtures.js` venga accettato o rifiutato come previsto;
 - gli scenari del simulatore siano coerenti (righe evidenziate valide, frecce verso elementi presenti).
 

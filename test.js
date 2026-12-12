@@ -7,6 +7,8 @@ const { LESSONS, PROJECTS } = require("./content.js");
 const V = require("./verify.js");
 const FIXTURES = require("./fixtures.js");
 
+const QUIZ = require("./quiz.js");
+const PRACTICE = require("./practice.js");
 const WRITE = process.argv.includes("--write-outs");
 const savedOuts = fs.existsSync("outs.json") ? JSON.parse(fs.readFileSync("outs.json", "utf8")) : {};
 const items = [
@@ -18,11 +20,12 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "rusting-"));
 let failures = 0, n = 0;
 const fail = (...a) => { failures++; console.error("FAIL", ...a); };
 
-function run(code) {
+function run(code, tests = false) {
   const d = path.join(tmp, "p" + n++);
   fs.mkdirSync(d);
   fs.writeFileSync(path.join(d, "main.rs"), code);
-  const c = cp.spawnSync("rustc", ["--edition", V.EDITION, "-A", "warnings", "-o", path.join(d, "main"), path.join(d, "main.rs")], { encoding: "utf8", timeout: 60000 });
+  const args = ["--edition", V.EDITION, "-A", "warnings", ...(tests ? ["--test", "--crate-type", "lib"] : []), "-o", path.join(d, "main"), path.join(d, "main.rs")];
+  const c = cp.spawnSync("rustc", args, { encoding: "utf8", timeout: 60000 });
   if (c.error) throw new Error("rustc non disponibile o in timeout: " + c.error.message);
   if (c.status !== 0) return { status: "compile_error", stderr: c.stderr };
   const r = cp.spawnSync(path.join(d, "main"), [], { encoding: "utf8", timeout: 5000 });
@@ -44,11 +47,47 @@ for (const it of items) {
   if (vst.done) fail(it.key, "il codice iniziale supera già la verifica");
 }
 
+// Domande "Prevedi": la risposta giusta deve esserlo davvero.
+for (const [lid, qs] of Object.entries(QUIZ)) {
+  if (!LESSONS.some(l => l.id == lid)) fail("quiz per una lezione inesistente:", lid);
+  qs.forEach((q, k) => {
+    const id = `${lid} domanda ${k + 1}`, r = run(q.code);
+    if (!q.why) fail(id, "manca la spiegazione");
+    if (q.kind == "compila") {
+      if ((r.status != "compile_error") !== q.compiles) fail(id, `atteso ${q.compiles ? "compila" : "non compila"}, ottenuto ${r.status}`, r.stderr || "");
+    } else if (q.kind == "output") {
+      if (r.status != "ok") { fail(id, "il frammento non compila o va in errore:", r.stderr || ""); return; }
+      const got = V.norm(r.stdout);
+      if (V.norm(q.options[q.answer]) !== got) fail(id, "la risposta giusta non coincide con l'output reale:", JSON.stringify(got));
+      q.options.forEach((o, j) => { if (j != q.answer && V.norm(o) === got) fail(id, "anche l'opzione", j + 1, "coincide con l'output"); });
+    } else fail(id, "tipo di domanda sconosciuto:", q.kind);
+  });
+}
+
+// Allenamento: la soluzione passa tutti i test, il codice iniziale no.
+const practiceRun = (p, code) => V.verdictTests(p, run(code + "\n\n" + p.tests, true));
+for (const p of PRACTICE) {
+  const key = "pratica-" + p.id;
+  for (const u of p.uses) if (!LESSONS.some(l => l.id == u)) fail(key, "rimanda a una lezione inesistente:", u);
+  if (!p.hints || p.hints.length < 2) fail(key, "servono almeno due indizi graduali");
+  const vs = practiceRun(p, p.solution);
+  if (!vs.done) fail(key, "la soluzione non supera i test:", vs.kind, (vs.tests || []).filter(t => !t.ok).map(t => t.name + ": " + t.msg));
+  if (vs.tests && vs.tests.length != vs.expected) fail(key, "eseguiti", vs.tests.length, "test su", vs.expected);
+  if (practiceRun(p, p.starter).done) fail(key, "il codice iniziale supera già i test");
+}
+const byPractice = Object.fromEntries(PRACTICE.map(p => ["pratica-" + p.id, p]));
+
+// cleanErr deve togliere i warning e tenere l'errore.
+{
+  const raw = "   Compiling playground v0.0.1\nwarning: unused import: `super::*`\n --> src/lib.rs:6:9\n  |\n6 |     use super::*;\n\nerror[E0425]: cannot find function `f`\n --> src/lib.rs:9:5\n\nwarning: `playground` (lib test) generated 1 warning\nerror: could not compile `playground`";
+  const c = V.cleanErr(raw);
+  if (/warning/.test(c) || !/E0425/.test(c) || !/could not compile/.test(c)) fail("cleanErr: risultato inatteso:\n" + c);
+}
 const seen = new Set();
 for (const f of FIXTURES) {
-  const it = byKey[f.key];
+  const it = byKey[f.key] || byPractice[f.key];
   if (!it) { fail("caso di prova con chiave sconosciuta:", f.key); continue; }
-  const v = V.verdict(it, it.out || outs[f.key], f.code, run(f.code));
+  const v = it.tests ? practiceRun(it, f.code) : V.verdict(it, it.out || outs[f.key], f.code, run(f.code));
   seen.add(v.kind);
   if (v.done !== f.pass) fail(f.key, `caso "${f.why}": atteso ${f.pass ? "accettato" : "rifiutato"}, ottenuto ${v.kind}`);
 }
@@ -63,7 +102,7 @@ for (const [id, sc] of Object.entries(SIMS)) sc.steps.forEach((st, k) => {
   if (!st.note) fail("simulatore", id, "passo", k + 1, "senza spiegazione");
 });
 
-const shapes = ["compile", "runtime", "output", "goals", "ok"];
+const shapes = ["compile", "runtime", "output", "goals", "ok", "tests"];
 for (const s of shapes) if (!seen.has(s)) fail("nessun caso di prova copre l'esito", s);
 
 if (WRITE) {
@@ -71,5 +110,6 @@ if (WRITE) {
   else fs.writeFileSync("outs.json", JSON.stringify(outs, null, 1) + "\n");
 }
 fs.rmSync(tmp, { recursive: true, force: true });
-console.log(failures ? `${failures} errori` : `OK: ${items.length} esercizi e ${FIXTURES.length} casi di prova`);
+const nq = Object.values(QUIZ).reduce((a, q) => a + q.length, 0);
+console.log(failures ? `${failures} errori` : `OK: ${items.length} esercizi guidati, ${PRACTICE.length} di allenamento, ${nq} domande e ${FIXTURES.length} casi di prova`);
 process.exitCode = failures ? 1 : 0;

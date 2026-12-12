@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Rust, scrivendo</title>
-<meta name="claude:search" content="Corso interattivo di Rust in italiano: sedici lezioni sulle basi, con un simulatore visivo di stack e heap, e tre progetti guidati in cui scrivi il codice in un editor con evidenziazione, lo compili ed esegui sul Rust Playground con il pulsante Verifica e confronti l'output con quello atteso. Banda color ruggine con un granchio, editor scuro e pannello di verifica. Simile a un tutorial interattivo o a un playground di programmazione.">
+<meta name="claude:search" content="Corso interattivo di Rust in italiano: sedici lezioni sulle basi, con un simulatore visivo di stack e heap, e tre progetti guidati in cui scrivi il codice in un editor con evidenziazione; domande per prevedere se il codice compila e cosa stampa, esercizi di allenamento verificati con test, ripasso a intervalli crescenti; lo compili ed esegui sul Rust Playground con il pulsante Verifica e confronti l'output con quello atteso. Banda color ruggine con un granchio, editor scuro e pannello di verifica. Simile a un tutorial interattivo o a un playground di programmazione.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Alfa+Slab+One&family=Fira+Sans:ital,wght@0,400;0,500;0,600;1,400&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
 <style>
@@ -49,6 +49,8 @@ nav a small{display:block;color:var(--mute);font-size:13px;font-weight:400}
 .dot{flex:none;width:22px;height:22px;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center;font-size:12px;font-weight:600;color:var(--mute)}
 .dot.done{background:var(--ok);border-color:var(--ok);color:#fff}
 .dot.part{border-color:var(--ok);color:var(--ok)}
+.dot.x{border-color:var(--bad);background:var(--bad);color:#fff}
+.uses{font-size:15.5px;color:var(--mut)}
 #navbtn{display:none}
 
 main{padding:32px max(3vw,16px) 64px}
@@ -113,6 +115,33 @@ pre.code{background:var(--code);color:var(--codeink);border-radius:12px;padding:
 .hero p{margin:0 0 6px}
 .uses{color:var(--mute);font-size:15px}
 .nav2{display:flex;justify-content:space-between;gap:10px;margin-top:40px;flex-wrap:wrap}
+
+.hints:empty{display:none}
+.hints{background:light-dark(#fff4e5,#33240f);border-radius:10px;padding:10px 14px;margin:0 0 16px;max-width:75ch}
+.hints p{margin:6px 0}
+.hints b{color:var(--rustd);margin-right:6px}
+details.tests{margin:0 0 16px;max-width:900px}
+details.tests summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
+details.tests pre{margin-top:8px}
+.errs.small{font-size:12.5px;margin-top:6px}
+.quiz{margin-top:36px}
+.qgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:18px}
+.qz{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:12px}
+.qq{margin:0;font-weight:600;font-size:16.5px}
+.qq a{font-weight:400;font-size:14.5px;margin-left:6px}
+.qz pre.code{font-size:13.5px}
+.qopts{display:flex;flex-wrap:wrap;gap:8px}
+.qopts.output{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr))}
+.qo{height:auto;min-height:44px;padding:8px 14px;justify-content:flex-start;text-align:left}
+.qo pre{margin:0;font-size:13.5px;white-space:pre;overflow-x:auto}
+.qo.right{border-color:var(--ok);box-shadow:0 0 0 1.5px var(--ok) inset;background:var(--okbg);opacity:1}
+.qo.wrong{border-color:var(--bad);box-shadow:0 0 0 1.5px var(--bad) inset;opacity:1}
+.qo:disabled:not(.right):not(.wrong){opacity:.55}
+.qwhy{margin:0;font-size:15.5px}
+.qwhy.ok strong{color:var(--ok)}.qwhy.no strong{color:var(--bad)}
+.qretry{align-self:flex-start;min-height:38px;font-size:14px}
+.rev{max-width:760px;margin-top:18px}
+.rev .qz{background:var(--bg)}
 
 .simw{margin-top:36px}
 .simcap{color:var(--mute);font-size:15px;margin:-4px 0 14px}
@@ -188,9 +217,9 @@ pre.code{background:var(--code);color:var(--codeink);border-radius:12px;padding:
   </svg>
   <div class="t">
    <h1>Rust, scrivendo</h1>
-   <p>Sedici lezioni sulle basi e tre progetti guidati. Leggi, scrivi il codice, verificalo e guarda il risultato.</p>
+   <p>Sedici lezioni sulle basi, tre progetti guidati e otto esercizi di allenamento. Prevedi, scrivi il codice, verificalo sul compilatore vero e ripassa.</p>
   </div>
-  <div class="prog"><span id="progtxt">0 di 28 esercizi completati</span><div class="bar"><i id="progbar" style="width:0"></i></div></div>
+  <div class="prog"><span id="progtxt">0 di 36 esercizi completati</span><div class="bar"><i id="progbar" style="width:0"></i></div></div>
  </div>
 </header>
 <button id="navbtn" aria-expanded="false" aria-controls="nav">Indice del corso</button>
@@ -212,7 +241,10 @@ const Verify = (() => {
   const norm = s => String(s ?? "").replace(/\r\n/g, "\n").split("\n").map(l => l.replace(/\s+$/, "")).join("\n").replace(/\n+$/, "");
 
   // Toglie dalle diagnostiche le righe di avanzamento di Cargo.
-  const cleanErr = s => String(s ?? "").split("\n").filter(l => !/^\s*(Compiling|Finished|Running) /.test(l)).join("\n").trim();
+  // Toglie le righe di Cargo e i blocchi di warning: a chi impara serve vedere prima l'errore vero.
+  const cleanErr = s => String(s ?? "").split("\n").filter(l => !/^\s*(Compiling|Finished|Running) /.test(l)).join("\n")
+    .split(/\n\s*\n/).map(b => /^\s*warning\b/.test(b) ? b.split("\n").filter(l => /^error\b/.test(l)).join("\n") : b)
+    .filter(b => b.trim()).join("\n\n").trim();
 
   const goals = (it, code) => { const c = strip(code); return it.checks.map(ch => ch[0].test(c)); };
 
@@ -236,7 +268,38 @@ const Verify = (() => {
     return { ...base, kind: goalsOk ? "ok" : "goals", done: goalsOk };
   }
 
-  return { EDITION, strip, norm, cleanErr, goals, fromPlayground, verdict };
+  // Legge l'output di cargo test: esito di ogni test e messaggio di chi fallisce.
+  function parseTests(stdout) {
+    const out = String(stdout ?? ""), results = [];
+    for (const m of out.matchAll(/^test (\S+) \.\.\. (ok|FAILED)$/gm)) {
+      const name = m[1], ok = m[2] == "ok";
+      let msg = "";
+      if (!ok) {
+        const i = out.indexOf("---- " + name + " stdout ----");
+        if (i >= 0) {
+          const lines = out.slice(i).split("\n").slice(1);
+          const k = lines.findIndex(l => /panicked at/.test(l));
+          if (k >= 0) msg = lines.slice(k + 1).filter((l, j, a) => !/^note:/.test(l) && !a.slice(0, j + 1).some(x => /^note:|^\s*$/.test(x))).join("\n").trim();
+        }
+      }
+      results.push({ name, ok, msg });
+    }
+    const sum = out.match(/test result: (ok|FAILED)\. (\d+) passed; (\d+) failed/);
+    return { results, summary: !!sum, allOk: !!sum && sum[1] == "ok" };
+  }
+
+  // Esercizi con test: superato solo se compila e passano tutti i test previsti.
+  function verdictTests(it, run) {
+    const expected = (it.tests.match(/#\[test\]/g) || []).length;
+    if (!run || run.status == "unavailable") return { kind: "preliminare", done: false };
+    if (run.status == "compile_error") return { kind: "compile", done: false };
+    const t = parseTests(run.stdout);
+    if (!t.summary) return { kind: "runtime", done: false };
+    const done = t.allOk && t.results.length == expected && t.results.every(r => r.ok);
+    return { kind: done ? "ok" : "tests", tests: t.results, expected, done };
+  }
+
+  return { EDITION, strip, norm, cleanErr, goals, fromPlayground, verdict, parseTests, verdictTests };
 })();
 
 
@@ -2216,6 +2279,721 @@ out: ""
 ];
 
 
+// Domande "Prevedi" di ogni lezione. Due tipi:
+//   compila: compiles = true/false, si risponde Compila / Non compila
+//   output:  options = possibili output, answer = indice di quello giusto
+// test.js compila ogni frammento con rustc e controlla che la risposta giusta sia davvero giusta.
+const QUIZ = {
+ciao: [
+ { kind: "output", code: `fn main() {
+    let x = 3;
+    println!("{} + {x} = {}", 2, 2 + x);
+}`, options: ["2 + 3 = 5", "{} + 3 = 5", "2 + x = 5"], answer: 0,
+   why: "Le {} vuote prendono gli argomenti in ordine: prima 2, poi 2 + x. {x} legge la variabile per nome." },
+],
+variabili: [
+ { kind: "compila", code: `fn main() {
+    let x = 5;
+    x = x + 1;
+    println!("{x}");
+}`, compiles: false,
+   why: "x non è mut, quindi non si può riassegnare (errore E0384). Con let x = x + 1; cioè con lo shadowing, compilerebbe." },
+ { kind: "output", code: `fn main() {
+    let x = 2;
+    let x = x * 10;
+    {
+        let x = x + 1;
+        println!("{x}");
+    }
+    println!("{x}");
+}`, options: ["21\n20", "21\n21", "3\n20"], answer: 0,
+   why: "Lo shadowing nel blocco interno vale solo fino alla graffa di chiusura: fuori dal blocco x torna a valere 20." },
+],
+tipi: [
+ { kind: "compila", code: `fn main() {
+    let a: i32 = 7;
+    let b: f64 = 2.0;
+    println!("{}", a / b);
+}`, compiles: false,
+   why: "Rust non mescola i32 e f64 in automatico: serve una conversione esplicita, a as f64 / b." },
+ { kind: "output", code: `fn main() {
+    let t = (1, "due", 3.0);
+    println!("{} {}", t.1, t.0 + 1);
+}`, options: ["due 2", "1 due", "due 1"], answer: 0,
+   why: "Gli indici delle tuple partono da 0: t.1 è \"due\", t.0 è 1." },
+],
+funzioni: [
+ { kind: "compila", code: `fn doppio(x: i32) -> i32 {
+    x * 2;
+}
+
+fn main() {
+    println!("{}", doppio(4));
+}`, compiles: false,
+   why: "Il punto e virgola trasforma l'ultima espressione in un'istruzione: la funzione restituirebbe () invece di i32 (errore E0308)." },
+ { kind: "output", code: `fn f(n: i32) -> i32 {
+    if n > 10 {
+        return n;
+    }
+    n * 3
+}
+
+fn main() {
+    println!("{} {}", f(20), f(2));
+}`, options: ["20 6", "60 6", "20 2"], answer: 0,
+   why: "Con 20 il return esce subito; con 2 si arriva all'ultima espressione, 2 * 3." },
+],
+flusso: [
+ { kind: "output", code: `fn main() {
+    let mut c = 0;
+    let r = loop {
+        c += 3;
+        if c > 10 {
+            break c;
+        }
+    };
+    println!("{r}");
+}`, options: ["12", "10", "9"], answer: 0,
+   why: "c vale 3, 6, 9, 12: il primo valore oltre 10 è 12, e break lo restituisce dal loop." },
+ { kind: "output", code: `fn main() {
+    for i in (1..4).rev() {
+        print!("{i} ");
+    }
+    println!();
+}`, options: ["3 2 1", "4 3 2 1", "3 2 1 0"], answer: 0,
+   why: "1..4 esclude il 4, quindi contiene 1, 2, 3; rev() li percorre al contrario." },
+],
+memoria: [
+ { kind: "compila", code: `#[derive(Clone, Copy)]
+struct Nome {
+    testo: String,
+}
+
+fn main() {}`, compiles: false,
+   why: "Copy richiede che tutti i campi siano Copy. String non lo è, perché possiede dati nello heap (errore E0204)." },
+ { kind: "output", code: `fn main() {
+    let a = 10;
+    let mut b = a;
+    b += 1;
+    println!("{a} {b}");
+}`, options: ["10 11", "11 11", "10 10"], answer: 0,
+   why: "i32 è Copy: b è una copia indipendente, e modificarla non tocca a." },
+],
+ownership: [
+ { kind: "compila", code: `fn stampa(s: String) {
+    println!("{s}");
+}
+
+fn main() {
+    let s = String::from("ciao");
+    stampa(s);
+    stampa(s);
+}`, compiles: false,
+   why: "La prima chiamata sposta s dentro la funzione, quindi la seconda usa un valore già spostato (errore E0382). La soluzione è un parametro &str." },
+ { kind: "compila", code: `fn main() {
+    let s = String::from("ciao");
+    let r1 = &s;
+    let r2 = &s;
+    println!("{r1} {r2} {s}");
+}`, compiles: true,
+   why: "I prestiti in lettura possono essere quanti vuoi, e la proprietaria resta leggibile." },
+],
+prestiti: [
+ { kind: "compila", code: `fn main() {
+    let mut s = String::from("ciao");
+    let r = &s;
+    s.push('!');
+    println!("{r}");
+}`, compiles: false,
+   why: "r è ancora in uso dopo push: un prestito in lettura e una modifica si sovrappongono (errore E0502)." },
+ { kind: "compila", code: `fn main() {
+    let mut s = String::from("ciao");
+    let r = &s;
+    println!("{r}");
+    s.push('!');
+    println!("{s}");
+}`, compiles: true,
+   why: "L'ultimo uso di r viene prima di push: il prestito è già finito quando s viene modificata." },
+],
+struct: [
+ { kind: "compila", code: `struct Contatore {
+    n: u32,
+}
+
+impl Contatore {
+    fn incrementa(&self) {
+        self.n += 1;
+    }
+}
+
+fn main() {
+    let mut c = Contatore { n: 0 };
+    c.incrementa();
+    println!("{}", c.n);
+}`, compiles: false,
+   why: "&self permette solo di leggere: per modificare un campo il metodo deve prendere &mut self (errore E0594)." },
+],
+enum: [
+ { kind: "compila", code: `enum Direzione {
+    Su,
+    Giu,
+    Sinistra,
+}
+
+fn nome(d: Direzione) -> &'static str {
+    match d {
+        Direzione::Su => "su",
+        Direzione::Giu => "giù",
+    }
+}
+
+fn main() {
+    println!("{}", nome(Direzione::Sinistra));
+}`, compiles: false,
+   why: "match deve coprire tutte le varianti: manca Sinistra (errore E0004)." },
+ { kind: "output", code: `fn main() {
+    let v: Option<i32> = None;
+    match v {
+        Some(n) if n > 0 => println!("positivo"),
+        Some(_) => println!("altro"),
+        None => println!("vuoto"),
+    }
+}`, options: ["vuoto", "altro", "positivo"], answer: 0,
+   why: "v è None, quindi i rami con Some non corrispondono, nemmeno quello generico Some(_)." },
+],
+collezioni: [
+ { kind: "output", code: `fn main() {
+    let v = vec![10, 20, 30];
+    println!("{:?} {:?}", v.get(1), v.get(5));
+}`, options: ["Some(20) None", "20 None", "Some(10) Some(30)"], answer: 0,
+   why: "get restituisce un Option: l'indice 1 è il secondo elemento, e l'indice 5 non esiste." },
+ { kind: "output", code: `fn main() {
+    let s = String::from("però");
+    println!("{} {}", s.len(), s.chars().count());
+}`, options: ["5 4", "4 4", "4 5"], answer: 0,
+   why: "len() conta i byte, e ò ne occupa 2; chars().count() conta i caratteri." },
+],
+errori: [
+ { kind: "compila", code: `fn leggi() -> i32 {
+    let n: i32 = "5".parse()?;
+    n
+}
+
+fn main() {
+    println!("{}", leggi());
+}`, compiles: false,
+   why: "? si può usare solo in una funzione che restituisce Result o Option, perché deve poter restituire l'errore (errore E0277)." },
+ { kind: "output", code: `fn main() {
+    let r: Result<i32, String> = Err(String::from("no"));
+    println!("{}", r.unwrap_or(0));
+}`, options: ["0", "no", "Il programma va in panic"], answer: 0,
+   why: "unwrap_or restituisce il valore dentro Ok, oppure il valore di riserva se c'è un Err: niente panic." },
+],
+trait: [
+ { kind: "compila", code: `trait Saluto {
+    fn ciao(&self) -> String;
+}
+
+struct Robot;
+
+impl Saluto for Robot {}
+
+fn main() {}`, compiles: false,
+   why: "ciao non ha un'implementazione di default, quindi ogni tipo che implementa Saluto deve scriverla (errore E0046)." },
+],
+generics: [
+ { kind: "compila", code: `fn maggiore<T>(a: T, b: T) -> T {
+    if a > b { a } else { b }
+}
+
+fn main() {
+    println!("{}", maggiore(1, 2));
+}`, compiles: false,
+   why: "Senza il bound PartialOrd il compilatore non sa se due T si possono confrontare con > (errore E0369)." },
+],
+lifetimes: [
+ { kind: "compila", code: `fn prima(x: &str, y: &str) -> &str {
+    x
+}
+
+fn main() {
+    println!("{}", prima("a", "b"));
+}`, compiles: false,
+   why: "Con due riferimenti in ingresso il compilatore non sa da quale dipenda il risultato: serve una lifetime (errore E0106)." },
+ { kind: "compila", code: `fn iniziale(x: &str) -> &str {
+    &x[..1]
+}
+
+fn main() {
+    println!("{}", iniziale("rust"));
+}`, compiles: true,
+   why: "Con un solo riferimento in ingresso Rust deduce da solo che il risultato dipende da quello: le lifetime si possono omettere." },
+],
+iteratori: [
+ { kind: "output", code: `fn main() {
+    let v = vec![1, 2, 3, 4];
+    let r: Vec<i32> = v.iter().filter(|n| *n % 2 == 1).map(|n| n * 10).collect();
+    println!("{:?}", r);
+}`, options: ["[10, 30]", "[20, 40]", "[10, 20, 30, 40]"], answer: 0,
+   why: "filter tiene i dispari (1 e 3), poi map li moltiplica per 10." },
+ { kind: "output", code: `fn main() {
+    let v = vec![1, 2, 3];
+    let _doppi = v.iter().map(|n| {
+        println!("visito {n}");
+        n * 2
+    });
+    println!("fine");
+}`, options: ["fine", "visito 1\nvisito 2\nvisito 3\nfine", "fine\nvisito 1\nvisito 2\nvisito 3"], answer: 0,
+   why: "Gli iteratori sono lazy: senza un consumatore come collect() la closure di map non viene mai eseguita." },
+],
+};
+
+
+// Allenamento: esercizi senza codice guidato, verificati con test su input diversi e casi limite.
+// Il codice dello studente viene unito a `tests` e compilato con cargo test (libreria).
+const PRACTICE = [
+{
+id: "fattoriale", title: "Fattoriale", uses: ["funzioni", "flusso"],
+task: `Scrivi da zero <code>fn fattoriale(n: u64) -&gt; u64</code>: il prodotto dei numeri interi da 1 a <code>n</code>. Per definizione il fattoriale di 0 è 1.`,
+starter: `// Scrivi qui la funzione fattoriale.
+`,
+hints: [
+  "Parti da un accumulatore che vale 1 e moltiplicalo per ogni numero in 1..=n.",
+  "Con n = 0 il ciclo for i in 1..=0 non gira mai: l'accumulatore resta 1, che è proprio il risultato giusto.",
+  "Gli iteratori lo fanno in una riga: (1..=n).product()",
+],
+solution: `fn fattoriale(n: u64) -> u64 {
+    (1..=n).product()
+}
+`,
+tests: `#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn zero_vale_uno() {
+        assert_eq!(fattoriale(0), 1);
+    }
+
+    #[test]
+    fn uno_vale_uno() {
+        assert_eq!(fattoriale(1), 1);
+    }
+
+    #[test]
+    fn cinque_vale_120() {
+        assert_eq!(fattoriale(5), 120);
+    }
+
+    #[test]
+    fn venti_sta_in_un_u64() {
+        assert_eq!(fattoriale(20), 2432902008176640000);
+    }
+}`
+},
+{
+id: "palindroma", title: "Palindromi", uses: ["collezioni", "iteratori"],
+task: `Scrivi <code>fn e_palindroma(s: &amp;str) -&gt; bool</code>: vero se il testo si legge uguale nei due sensi, ignorando spazi e maiuscole. Il testo vuoto conta come palindromo.`,
+starter: `// Scrivi qui la funzione e_palindroma.
+`,
+hints: [
+  "Lavora sui caratteri con chars(), non sui byte: le lettere accentate occupano più di un byte.",
+  "Raccogli in un Vec<char> i caratteri che non sono spazi (is_whitespace), già convertiti in minuscolo.",
+  "Un Vec si può confrontare con la sua versione rovesciata: v.iter().eq(v.iter().rev())",
+],
+solution: `fn e_palindroma(s: &str) -> bool {
+    let c: Vec<char> = s
+        .chars()
+        .filter(|c| !c.is_whitespace())
+        .flat_map(|c| c.to_lowercase())
+        .collect();
+    c.iter().eq(c.iter().rev())
+}
+`,
+tests: `#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parola_semplice() {
+        assert!(e_palindroma("anna"));
+    }
+
+    #[test]
+    fn ignora_le_maiuscole() {
+        assert!(e_palindroma("Anna"));
+    }
+
+    #[test]
+    fn ignora_gli_spazi() {
+        assert!(e_palindroma("I topi non avevano nipoti"));
+    }
+
+    #[test]
+    fn parola_non_palindroma() {
+        assert!(!e_palindroma("rust"));
+    }
+
+    #[test]
+    fn testo_vuoto() {
+        assert!(e_palindroma(""));
+    }
+
+    #[test]
+    fn lettere_accentate() {
+        assert!(e_palindroma("àbà"));
+    }
+}`
+},
+{
+id: "media", title: "Media sicura", uses: ["enum", "errori"],
+task: `Scrivi <code>fn media(v: &amp;[f64]) -&gt; Option&lt;f64&gt;</code>. Se la slice è vuota restituisci <code>None</code>: la media di zero numeri non esiste, e dividere per zero darebbe <code>NaN</code>.`,
+starter: `// Scrivi qui la funzione media.
+`,
+hints: [
+  "Controlla per primo il caso limite: v.is_empty().",
+  "La somma di una slice di f64: v.iter().sum::<f64>()",
+  "La lunghezza è un usize: per dividere convertila con v.len() as f64.",
+],
+solution: `fn media(v: &[f64]) -> Option<f64> {
+    if v.is_empty() {
+        None
+    } else {
+        Some(v.iter().sum::<f64>() / v.len() as f64)
+    }
+}
+`,
+tests: `#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn slice_vuota() {
+        assert_eq!(media(&[]), None);
+    }
+
+    #[test]
+    fn un_solo_numero() {
+        assert_eq!(media(&[4.0]), Some(4.0));
+    }
+
+    #[test]
+    fn tre_numeri() {
+        assert_eq!(media(&[1.0, 2.0, 3.0]), Some(2.0));
+    }
+
+    #[test]
+    fn numeri_negativi() {
+        assert_eq!(media(&[-2.0, 2.0]), Some(0.0));
+    }
+}`
+},
+{
+id: "secondo", title: "Il secondo più grande", uses: ["collezioni", "enum"],
+task: `Scrivi <code>fn secondo_massimo(v: &amp;[i32]) -&gt; Option&lt;i32&gt;</code>: il secondo valore più grande tra quelli <em>distinti</em>. Se non esiste, restituisci <code>None</code>.`,
+starter: `// Scrivi qui la funzione secondo_massimo.
+`,
+hints: [
+  "Pensa ai casi limite: slice vuota, un solo elemento, tutti gli elementi uguali.",
+  "Attenzione ai doppioni: in [7, 7, 2] il secondo valore distinto è 2, non 7.",
+  "Una strada: copia in un Vec con to_vec(), ordina con sort(), togli i doppioni con dedup(), poi prendi il penultimo con iter().rev().nth(1).",
+],
+solution: `fn secondo_massimo(v: &[i32]) -> Option<i32> {
+    let mut d = v.to_vec();
+    d.sort();
+    d.dedup();
+    d.iter().rev().nth(1).copied()
+}
+`,
+tests: `#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn caso_normale() {
+        assert_eq!(secondo_massimo(&[3, 9, 5]), Some(5));
+    }
+
+    #[test]
+    fn massimo_ripetuto() {
+        assert_eq!(secondo_massimo(&[7, 7, 2]), Some(2));
+    }
+
+    #[test]
+    fn un_solo_elemento() {
+        assert_eq!(secondo_massimo(&[4]), None);
+    }
+
+    #[test]
+    fn slice_vuota() {
+        assert_eq!(secondo_massimo(&[]), None);
+    }
+
+    #[test]
+    fn tutti_uguali() {
+        assert_eq!(secondo_massimo(&[1, 1, 1]), None);
+    }
+
+    #[test]
+    fn numeri_negativi() {
+        assert_eq!(secondo_massimo(&[-5, -1, -3]), Some(-3));
+    }
+}`
+},
+{
+id: "parole", title: "Parole al contrario", uses: ["collezioni", "iteratori"],
+task: `Scrivi <code>fn inverti_parole(s: &amp;str) -&gt; String</code>: restituisce le parole del testo in ordine inverso, separate da un solo spazio, anche se nell'originale ce n'erano di più.`,
+starter: `// Scrivi qui la funzione inverti_parole.
+`,
+hints: [
+  "split_whitespace() divide sugli spazi e ignora quelli ripetuti o ai bordi.",
+  "Gli iteratori di split_whitespace si possono rovesciare con rev().",
+  "Raccogli in un Vec<&str> e unisci con join(\" \").",
+],
+solution: `fn inverti_parole(s: &str) -> String {
+    s.split_whitespace().rev().collect::<Vec<_>>().join(" ")
+}
+`,
+tests: `#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn due_parole() {
+        assert_eq!(inverti_parole("ciao mondo"), "mondo ciao");
+    }
+
+    #[test]
+    fn spazi_ripetuti_e_ai_bordi() {
+        assert_eq!(inverti_parole("  uno   due tre "), "tre due uno");
+    }
+
+    #[test]
+    fn testo_vuoto() {
+        assert_eq!(inverti_parole(""), "");
+    }
+
+    #[test]
+    fn una_sola_parola() {
+        assert_eq!(inverti_parole("solo"), "solo");
+    }
+}`
+},
+{
+id: "coppia", title: "Leggere una coppia", uses: ["errori", "collezioni"],
+task: `Scrivi <code>fn leggi_coppia(s: &amp;str) -&gt; Result&lt;(i32, i32), String&gt;</code>: legge due interi separati da una virgola, come <code>"3,4"</code> o <code>" -1 , 7 "</code>. Se il formato non va bene restituisci un <code>Err</code> con un messaggio che spieghi il problema.`,
+starter: `// Scrivi qui la funzione leggi_coppia.
+`,
+hints: [
+  "Dividi con split(',') e raccogli i pezzi in un Vec<&str>: devono essere esattamente due.",
+  "Togli gli spazi da ogni pezzo con trim() prima di chiamare parse::<i32>().",
+  "parse restituisce Result<i32, ParseIntError>: per usare ? con il tuo Result<_, String>, converti l'errore con .map_err(|e| e.to_string()).",
+],
+solution: `fn leggi_coppia(s: &str) -> Result<(i32, i32), String> {
+    let parti: Vec<&str> = s.split(',').collect();
+    if parti.len() != 2 {
+        return Err(format!("servono due numeri separati da una virgola, non '{s}'"));
+    }
+    let a = parti[0].trim().parse::<i32>().map_err(|e| e.to_string())?;
+    let b = parti[1].trim().parse::<i32>().map_err(|e| e.to_string())?;
+    Ok((a, b))
+}
+`,
+tests: `#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn coppia_semplice() {
+        assert_eq!(leggi_coppia("3,4"), Ok((3, 4)));
+    }
+
+    #[test]
+    fn spazi_e_negativi() {
+        assert_eq!(leggi_coppia(" -1 , 7 "), Ok((-1, 7)));
+    }
+
+    #[test]
+    fn manca_la_virgola() {
+        assert!(leggi_coppia("3").is_err());
+    }
+
+    #[test]
+    fn lettere_al_posto_dei_numeri() {
+        assert!(leggi_coppia("a,4").is_err());
+    }
+
+    #[test]
+    fn troppi_numeri() {
+        assert!(leggi_coppia("1,2,3").is_err());
+    }
+
+    #[test]
+    fn testo_vuoto() {
+        assert!(leggi_coppia("").is_err());
+    }
+}`
+},
+{
+id: "pila", title: "Una pila generica", uses: ["generics", "struct", "enum"],
+task: `Implementa una pila generica <code>Pila&lt;T&gt;</code>: l'ultimo elemento inserito è il primo a uscire. Servono <code>new()</code>, <code>push(x)</code>, <code>pop()</code> che restituisce <code>Option&lt;T&gt;</code>, <code>cima()</code> che restituisce <code>Option&lt;&amp;T&gt;</code> senza togliere l'elemento, e <code>len()</code>.`,
+starter: `// Scrivi qui la struct Pila<T> e il suo blocco impl.
+`,
+hints: [
+  "Un Vec<T> fa già quasi tutto: struct Pila<T> { elementi: Vec<T> }",
+  "I metodi vanno in impl<T> Pila<T> { … }. push e pop modificano la pila: prendono &mut self.",
+  "Vec ha pop() che restituisce Option<T> e last() che restituisce Option<&T>.",
+],
+solution: `struct Pila<T> {
+    elementi: Vec<T>,
+}
+
+impl<T> Pila<T> {
+    fn new() -> Self {
+        Pila { elementi: Vec::new() }
+    }
+
+    fn push(&mut self, x: T) {
+        self.elementi.push(x);
+    }
+
+    fn pop(&mut self) -> Option<T> {
+        self.elementi.pop()
+    }
+
+    fn cima(&self) -> Option<&T> {
+        self.elementi.last()
+    }
+
+    fn len(&self) -> usize {
+        self.elementi.len()
+    }
+}
+`,
+tests: `#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn nuova_pila_vuota() {
+        let mut p: Pila<i32> = Pila::new();
+        assert_eq!(p.len(), 0);
+        assert_eq!(p.pop(), None);
+        assert_eq!(p.cima(), None);
+    }
+
+    #[test]
+    fn cima_non_toglie() {
+        let mut p = Pila::new();
+        p.push(1);
+        p.push(2);
+        assert_eq!(p.cima(), Some(&2));
+        assert_eq!(p.len(), 2);
+    }
+
+    #[test]
+    fn ultimo_inserito_esce_per_primo() {
+        let mut p = Pila::new();
+        p.push('a');
+        p.push('b');
+        p.push('c');
+        assert_eq!(p.pop(), Some('c'));
+        assert_eq!(p.pop(), Some('b'));
+        assert_eq!(p.len(), 1);
+    }
+
+    #[test]
+    fn funziona_con_le_string() {
+        let mut p = Pila::new();
+        p.push(String::from("rust"));
+        assert_eq!(p.pop(), Some(String::from("rust")));
+        assert_eq!(p.pop(), None);
+    }
+}`
+},
+{
+id: "correggi", title: "Correggi il programma", uses: ["ownership", "prestiti", "collezioni"],
+task: `Questo codice non compila e contiene anche un errore di logica. Leggi gli errori del compilatore, correggili, poi usa i test per trovare il bug: <code>riepilogo</code> deve contare le <em>lettere</em>, non i byte. Puoi cambiare i tipi dei parametri, ma non i nomi delle funzioni.`,
+starter: `fn aggiungi_nome(nomi: &mut Vec<String>, nome: &str) {
+    nomi.push(nome);
+}
+
+fn iniziali(nomi: &Vec<String>) -> String {
+    let mut risultato = String::new();
+    for n in nomi {
+        risultato.push(n.chars().next().unwrap());
+    }
+    risultato
+}
+
+fn lunghezza_totale(nomi: Vec<String>) -> usize {
+    nomi.iter().map(|n| n.len()).sum()
+}
+
+fn riepilogo(nomi: &Vec<String>) -> String {
+    let tot = lunghezza_totale(nomi);
+    format!("{} nomi, {} lettere, iniziali {}", nomi.len(), tot, iniziali(nomi))
+}
+`,
+hints: [
+  "Primo errore: push vuole una String, ma nome è un &str. Convertilo con nome.to_string().",
+  "Secondo errore: lunghezza_totale prende possesso del Vec, ma riepilogo ha solo un prestito. Fai ricevere a lunghezza_totale un &[String].",
+  "Il bug di logica: len() conta i byte, e ò ne occupa 2. Per contare le lettere usa n.chars().count().",
+],
+solution: `fn aggiungi_nome(nomi: &mut Vec<String>, nome: &str) {
+    nomi.push(nome.to_string());
+}
+
+fn iniziali(nomi: &Vec<String>) -> String {
+    let mut risultato = String::new();
+    for n in nomi {
+        risultato.push(n.chars().next().unwrap());
+    }
+    risultato
+}
+
+fn lunghezza_totale(nomi: &[String]) -> usize {
+    nomi.iter().map(|n| n.chars().count()).sum()
+}
+
+fn riepilogo(nomi: &Vec<String>) -> String {
+    let tot = lunghezza_totale(nomi);
+    format!("{} nomi, {} lettere, iniziali {}", nomi.len(), tot, iniziali(nomi))
+}
+`,
+tests: `#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn aggiunge_un_nome() {
+        let mut v = Vec::new();
+        aggiungi_nome(&mut v, "Ada");
+        assert_eq!(v, vec![String::from("Ada")]);
+    }
+
+    #[test]
+    fn calcola_le_iniziali() {
+        let v = vec![String::from("Ada"), String::from("Linus")];
+        assert_eq!(iniziali(&v), "AL");
+    }
+
+    #[test]
+    fn riepilogo_di_due_nomi() {
+        let v = vec![String::from("Ada"), String::from("Bo")];
+        assert_eq!(riepilogo(&v), "2 nomi, 5 lettere, iniziali AB");
+    }
+
+    #[test]
+    fn conta_lettere_non_byte() {
+        let v = vec![String::from("Nicolò")];
+        assert_eq!(riepilogo(&v), "1 nomi, 6 lettere, iniziali N");
+    }
+}`
+},
+];
+
+
 const OUTS = {
  "ciao": "Mi chiamo Ada\nImparo Rust da 1 giorno",
  "variabili": "Punti: 15\nDoppio: 84",
@@ -2250,8 +3028,9 @@ const OUTS = {
 {
 const KEY = "rust-scrivendo-v1";
 const PLAY_API = "https://play.rust-lang.org/execute";
-let S = { code: {}, done: {}, step: {} };
+let S = { code: {}, done: {}, step: {}, quiz: {}, rev: {} };
 try { const j = JSON.parse(localStorage.getItem(KEY) || "null"); if (j) S = Object.assign(S, j); } catch (e) {}
+for (const k of ["code", "done", "step", "quiz", "rev"]) if (!S[k] || typeof S[k] != "object") S[k] = {};
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -2259,7 +3038,12 @@ const play = c => "https://play.rust-lang.org/?version=stable&mode=debug&edition
 const term = (label, text, cls = "") => `<pre class="term ${cls}" data-l="${esc(label)}">${esc(text === "" ? "(nessun output)" : text)}</pre>`;
 
 PROJECTS.forEach(p => p.steps.forEach((s, i) => { if (!s.out) s.out = OUTS[p.id + "-" + (i + 1)]; }));
-const TOTAL = LESSONS.length + PROJECTS.reduce((a, p) => a + p.steps.length, 0);
+const TOTAL = LESSONS.length + PROJECTS.reduce((a, p) => a + p.steps.length, 0) + PRACTICE.length;
+const pad = n => String(n).padStart(2, "0");
+const ymd = d => d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
+const today = () => ymd(new Date());
+const addDays = n => { const d = new Date(); return ymd(new Date(d.getFullYear(), d.getMonth(), d.getDate() + n)); };
+const fmtDay = s => { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d).toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long" }); };
 
 const KW = "fn|let|mut|if|else|for|in|while|loop|match|return|struct|enum|impl|trait|use|pub|const|break|continue|as|self|Self|true|false|dyn|where|mod|move|ref|static|type|unsafe|crate|super";
 const RX = new RegExp('(//[^\\n]*)|("(?:\\\\[\\s\\S]|[^"\\\\])*"?)|(\'(?:\\\\.|[^\'\\\\])\')|\\b(' + KW + ')\\b|\\b(\\d[\\d_]*(?:\\.\\d+)?(?:[iuf](?:8|16|32|64|128|size))?)\\b|\\b([a-z_]\\w*!)|\\b([A-Z]\\w*)\\b|\\b([a-z_]\\w*)(?=\\s*\\()', "g");
@@ -2279,14 +3063,14 @@ function hl(src) {
 
 /* ---------- compilazione sul Rust Playground ---------- */
 // Esiti: ok, compile_error, runtime_error (colpa del codice) oppure unavailable (problema di rete o del servizio).
-async function runOnPlayground(code, signal) {
+async function runOnPlayground(code, signal, tests = false) {
   const timeout = new AbortController(), t = setTimeout(() => timeout.abort(), 25000);
   const stop = () => timeout.abort();
   signal.addEventListener("abort", stop);
   try {
     const r = await fetch(PLAY_API, {
       method: "POST", headers: { "Content-Type": "application/json" }, signal: timeout.signal,
-      body: JSON.stringify({ channel: "stable", mode: "debug", edition: Verify.EDITION, crateType: "bin", tests: false, backtrace: false, code }),
+      body: JSON.stringify({ channel: "stable", mode: "debug", edition: Verify.EDITION, crateType: tests ? "lib" : "bin", tests, backtrace: false, code }),
     });
     if (!r.ok) return { status: "unavailable", reason: `Il Rust Playground ha risposto con un errore (${r.status}).` };
     const j = await r.json();
@@ -2302,6 +3086,7 @@ async function runOnPlayground(code, signal) {
 function items() {
   const a = LESSONS.map((l, i) => ({ kind: "l", id: l.id, key: l.id, i }));
   PROJECTS.forEach((p, pi) => p.steps.forEach((s, si) => a.push({ kind: "p", id: p.id, key: p.id + "-" + (si + 1), pi, si })));
+  PRACTICE.forEach(p => a.push({ kind: "a", id: p.id, key: "pratica-" + p.id }));
   return a;
 }
 function route() {
@@ -2309,12 +3094,14 @@ function route() {
   let m;
   if ((m = h.match(/^lezione-(.+)$/)) && LESSONS.some(l => l.id == m[1])) return { kind: "l", id: m[1] };
   if ((m = h.match(/^progetto-(.+)$/)) && PROJECTS.some(p => p.id == m[1])) return { kind: "p", id: m[1] };
+  if ((m = h.match(/^allenamento-(.+)$/)) && PRACTICE.some(p => p.id == m[1])) return { kind: "a", id: m[1] };
+  if (h == "ripasso") return { kind: "r", id: "ripasso" };
   const first = items().find(x => !S.done[x.key]) || items()[0];
   if (first.kind == "p") S.step[first.id] = first.si;
   return { kind: first.kind, id: first.id };
 }
 function go(kind, id) {
-  const h = (kind == "l" ? "lezione-" : "progetto-") + id;
+  const h = ({ l: "lezione-", p: "progetto-", a: "allenamento-" })[kind] + id;
   if (location.hash.slice(1) == h) render(); else location.hash = h;
 }
 
@@ -2326,6 +3113,10 @@ function renderNav(r) {
   h += LESSONS.map((l, i) => `<a href="#lezione-${l.id}" class="${r.kind == "l" && r.id == l.id ? "on" : ""}"><span class="dot ${S.done[l.id] ? "done" : ""}">${S.done[l.id] ? "✓" : i + 1}</span><span>${esc(l.title)}<small>${esc(l.short)}</small></span></a>`).join("");
   h += "<h3>Progetti guidati</h3>";
   h += PROJECTS.map(p => { const d = projDone(p), n = p.steps.length; return `<a href="#progetto-${p.id}" class="${r.kind == "p" && r.id == p.id ? "on" : ""}"><span class="dot ${d == n ? "done" : d ? "part" : ""}">${d == n ? "✓" : d + "/" + n}</span><span>${esc(p.title)}<small>${esc(p.uses)}</small></span></a>`; }).join("");
+  h += "<h3>Allenamento</h3>";
+  h += PRACTICE.map((p, i) => { const d = S.done["pratica-" + p.id]; return `<a href="#allenamento-${p.id}" class="${r.kind == "a" && r.id == p.id ? "on" : ""}"><span class="dot ${d ? "done" : ""}">${d ? "✓" : i + 1}</span><span>${esc(p.title)}<small>${esc(p.uses.map(lessonTitle).join(", "))}</small></span></a>`; }).join("");
+  const due = dueQuestions().length, tracked = Object.keys(S.rev).length;
+  h += `<h3>Ripasso</h3><a href="#ripasso" class="${r.kind == "r" ? "on" : ""}"><span class="dot ${due ? "part" : tracked ? "done" : ""}">${due || (tracked ? "✓" : "")}</span><span>Domande da ripassare<small>${due ? due + " da fare oggi" : tracked ? "niente per oggi" : "rispondi alle domande nelle lezioni"}</small></span></a>`;
   h += `<h3>I tuoi progressi</h3><div class="io"><button id="exp">Esporta</button><button id="imp">Importa</button><input type="file" id="impf" accept="application/json,.json" hidden></div>
    <p class="iomsg" id="iomsg" aria-live="polite">${esc(navMsg || "Salvati in questo browser. Esporta un file per spostarli su un altro dispositivo.")}</p>`;
   $("#nav").innerHTML = h;
@@ -2337,7 +3128,7 @@ function renderNav(r) {
   $("#progbar").style.width = (done / TOTAL * 100) + "%";
 }
 function exportProgress() {
-  const data = { app: "rusting", schema: 1, exported: new Date().toString(), code: S.code, done: S.done, step: S.step };
+  const data = { app: "rusting", schema: 2, exported: new Date().toString(), code: S.code, done: S.done, step: S.step, quiz: S.quiz, rev: S.rev };
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 1)], { type: "application/json" }));
   a.download = "rusting-progressi.json";
@@ -2347,8 +3138,11 @@ function exportProgress() {
 // Accetta solo file esportati da questa app, scartando chiavi e valori che non riconosce.
 function validProgress(j) {
   if (!j || typeof j != "object" || j.app !== "rusting") throw new Error("Il file non è un'esportazione di questa app.");
-  if (j.schema !== 1) throw new Error("Versione del file non supportata.");
-  const keys = new Set(items().map(x => x.key)), out = { code: {}, done: {}, step: {} };
+  if (j.schema !== 1 && j.schema !== 2) throw new Error("Versione del file non supportata.");
+  const keys = new Set(items().map(x => x.key)), out = { code: {}, done: {}, step: {}, quiz: {}, rev: {} };
+  const qids = new Set(allQuestions().map(q => q.qid)), day = /^\d{4}-\d{2}-\d{2}$/;
+  for (const [k, v] of Object.entries(j.quiz || {})) if (qids.has(k) && Number.isInteger(v) && v >= 0 && v < 4) out.quiz[k] = v;
+  for (const [k, v] of Object.entries(j.rev || {})) if (qids.has(k) && v && Number.isInteger(v.b) && v.b >= 0 && v.b < INTERVALS.length && day.test(v.due)) out.rev[k] = { b: v.b, due: v.due };
   for (const [k, v] of Object.entries(j.code || {})) if (keys.has(k) && typeof v == "string" && v.length < 200000) out.code[k] = v;
   for (const [k, v] of Object.entries(j.done || {})) if (keys.has(k) && v === 1) out.done[k] = 1;
   for (const [k, v] of Object.entries(j.step || {})) { const p = PROJECTS.find(p => p.id == k); if (p && Number.isInteger(v) && v >= 0 && v < p.steps.length) out.step[k] = v; }
@@ -2374,12 +3168,15 @@ function exerciseHTML(it, key) {
   return `<section class="ex" aria-labelledby="ex-h">
    <h2 id="ex-h">Tocca a te</h2>
    <p class="task">${it.task}</p>
+   <div class="hints" id="hints" aria-live="polite"></div>
+   ${it.tests ? `<details class="tests"><summary>I test che il tuo codice deve superare</summary><pre class="code">${hl(it.tests)}</pre></details>` : ""}
    <div class="exg">
     <div>
      <div class="ed" id="ed"><div class="edin"><pre aria-hidden="true" id="edpre"></pre><textarea id="code" wrap="off" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Editor del codice Rust">${esc(code)}</textarea></div></div>
      <p class="hintk">Scorri il riquadro di lato per le righe lunghe. Tab inserisce 4 spazi. Premi Esc e poi Tab per uscire dall'editor.</p>
      <div class="edbar">
       <button class="pri" id="verify">Verifica</button>
+      <button id="hint">Un indizio</button>
       <a class="btn" id="playlink" href="#" target="_blank" rel="noopener">Apri nel Playground</a>
       <button id="sol">Mostra soluzione</button>
       <button id="reset">Ricomincia</button>
@@ -2396,6 +3193,28 @@ function goalsHTML(it, g) {
   }).join("") + "</ul>";
 }
 const MINE = "$ cargo run · il tuo programma", EXP = "Output atteso";
+const testNames = it => [...it.tests.matchAll(/#\[test\]\s*fn\s+(\w+)/g)].map(m => m[1]);
+const readable = n => n.replace(/^tests::/, "").replace(/_/g, " ");
+function testsListHTML(it, results) {
+  const by = Object.fromEntries((results || []).map(r => [r.name.replace(/^tests::/, ""), r]));
+  return `<ul class="checks">` + testNames(it).map(n => {
+    const r = by[n], st = r ? (r.ok ? "done" : "x") : "";
+    return `<li><span class="dot ${st}">${r ? (r.ok ? "✓" : "!") : ""}</span><span>${esc(readable(n))}${r && !r.ok && r.msg ? `<pre class="errs small">${esc(r.msg)}</pre>` : ""}</span></li>`;
+  }).join("") + "</ul>";
+}
+function panelTestsHTML(it, st, next) {
+  if (st.phase == "idle") return `<h3>Cosa controllano i test</h3>${testsListHTML(it)}
+    <p class="note">Verifica compila il tuo codice ed esegue questi test sul Rust Playground ufficiale: l'esercizio è superato quando passano tutti.</p>`;
+  if (st.phase == "running") return `<h3 class="wait">Compilo il tuo codice ed eseguo i test sul Rust Playground…</h3>${testsListHTML(it)}`;
+  const { v, run } = st;
+  switch (v.kind) {
+    case "preliminare": return `<h3>Il codice non è stato compilato</h3><p class="warn">${esc(run ? run.reason : "")} L'esercizio verrà segnato come completato quando i test potranno girare.</p><p><button id="retry">Riprova</button></p>${testsListHTML(it)}`;
+    case "compile": return `<h3><span class="badge no">Non compila</span></h3><p>Ecco cosa dice il compilatore Rust. Gli errori nelle righe dopo il tuo codice riguardano i test: di solito vuol dire che manca una funzione o che la sua firma è diversa da quella richiesta.</p><pre class="errs">${esc(run.stderr)}</pre>`;
+    case "runtime": return `<h3><span class="badge no">Errore durante l'esecuzione</span></h3><pre class="errs">${esc(run.stderr || run.detail || "")}</pre>`;
+    case "tests": { const ok = v.tests.filter(t => t.ok).length; return `<h3><span class="badge ok">Compila</span><span class="badge no">${ok} di ${v.expected} test superati</span></h3><p>Nei test falliti, <code>left</code> è il valore restituito dal tuo codice e <code>right</code> quello atteso.</p>${testsListHTML(it, v.tests)}`; }
+    case "ok": return `<div class="win"><strong>Tutti i test superati.</strong> Il tuo codice funziona anche nei casi limite.${next ? `<p style="margin:12px 0 0"><button class="pri" id="next">${esc(next.label)}</button></p>` : ""}</div>${testsListHTML(it, v.tests)}`;
+  }
+}
 function panelHTML(it, st, next) {
   if (st.phase == "idle") return `<h3>Cosa deve fare il tuo codice</h3>${goalsHTML(it, null)}${term(EXP, it.out)}
     <p class="note">Verifica compila ed esegue il tuo codice sul Rust Playground ufficiale, poi confronta l'output con quello atteso e controlla gli obiettivi.</p>`;
@@ -2495,6 +3314,106 @@ function bindSim(ids) {
   draw();
 }
 
+/* ---------- domande "Prevedi" e ripasso ---------- */
+const INTERVALS = [1, 2, 4, 8, 16, 32];
+const lessonTitle = id => (LESSONS.find(l => l.id == id) || {}).title || id;
+function allQuestions() { return Object.entries(QUIZ).flatMap(([lid, qs]) => qs.map((q, i) => ({ ...q, lid, qid: lid + "-" + (i + 1) }))); }
+const qOptions = q => q.kind == "compila" ? ["Compila", "Non compila"] : q.options;
+const qAnswer = q => q.kind == "compila" ? (q.compiles ? 0 : 1) : q.answer;
+function dueQuestions() { const t = today(); return allQuestions().filter(q => S.rev[q.qid] && S.rev[q.qid].due <= t).sort((a, b) => S.rev[a.qid].due.localeCompare(S.rev[b.qid].due)); }
+// Ripetizione dilazionata: risposta giusta, intervallo più lungo; risposta sbagliata, si riparte da domani.
+function schedule(qid, correct) {
+  const b = correct ? Math.min((S.rev[qid] ? S.rev[qid].b : 0) + 1, INTERVALS.length - 1) : 0;
+  S.rev[qid] = { b, due: addDays(INTERVALS[b]) };
+}
+function quizCardHTML(q, chosen, opts = {}) {
+  const ans = qAnswer(q), done = chosen !== undefined && chosen !== null;
+  const btns = qOptions(q).map((o, i) => {
+    const cls = done ? (i == ans ? "right" : i == chosen ? "wrong" : "") : "";
+    const body = q.kind == "output" ? `<pre>${esc(o)}</pre>` : esc(o);
+    return `<button class="qo ${cls}" data-o="${i}" ${done ? "disabled" : ""} aria-pressed="${i === chosen}">${body}</button>`;
+  }).join("");
+  return `<div class="qz" data-q="${q.qid}">
+   <p class="qq">${q.kind == "compila" ? "Questo codice compila?" : "Cosa stampa questo programma?"}${opts.lesson ? ` <a href="#lezione-${q.lid}">${esc(lessonTitle(q.lid))}</a>` : ""}</p>
+   <pre class="code">${hl(q.code)}</pre>
+   <div class="qopts ${q.kind}">${btns}</div>
+   ${done ? `<p class="qwhy ${chosen == ans ? "ok" : "no"}"><strong>${chosen == ans ? "Giusto." : "Non proprio."}</strong> ${esc(q.why)}</p>` : ""}
+   ${done && opts.retry ? `<button class="qretry">Riprova</button>` : ""}
+  </div>`;
+}
+function quizHTML(l) {
+  const qs = allQuestions().filter(q => q.lid == l.id);
+  if (!qs.length) return "";
+  return `<section class="quiz" aria-labelledby="qz-h"><h2 id="qz-h">Prevedi</h2>
+   <p class="simcap">Prima di scrivere codice, metti alla prova il tuo modello mentale. Le domande torneranno nel ripasso nei prossimi giorni.</p>
+   <div class="qgrid" id="qgrid">${qs.map(q => quizCardHTML(q, S.quiz[q.qid], { retry: true })).join("")}</div></section>`;
+}
+function bindQuiz(l) {
+  const grid = $("#qgrid"); if (!grid) return;
+  grid.onclick = e => {
+    const card = e.target.closest(".qz"); if (!card) return;
+    const q = allQuestions().find(x => x.qid == card.dataset.q);
+    const o = e.target.closest(".qo"), rt = e.target.closest(".qretry");
+    if (o && !o.disabled) {
+      const i = +o.dataset.o;
+      S.quiz[q.qid] = i;
+      if (!S.rev[q.qid]) schedule(q.qid, i == qAnswer(q));
+      save(); renderNav(route());
+    } else if (rt) { delete S.quiz[q.qid]; save(); }
+    else return;
+    card.outerHTML = quizCardHTML(q, S.quiz[q.qid], { retry: true });
+    const nc = grid.querySelector(`[data-q="${q.qid}"]`);
+    (nc.querySelector(".qretry") || nc.querySelector(".qo")).focus();
+  };
+}
+let revList = null, revPos = 0, revChosen = null;
+function ripassoView() {
+  if (!revList) { revList = dueQuestions().map(q => q.qid); revPos = 0; revChosen = null; }
+  const tracked = Object.keys(S.rev).length, qs = allQuestions();
+  let body;
+  if (revPos < revList.length) {
+    const q = qs.find(x => x.qid == revList[revPos]);
+    body = `<p class="crumb">Domanda ${revPos + 1} di ${revList.length}</p>${quizCardHTML(q, revChosen, { lesson: true })}
+      ${revChosen !== null ? `<p><button class="pri" id="revnext">${revPos + 1 < revList.length ? "Prossima domanda" : "Fine del ripasso"}</button></p>` : ""}`;
+  } else {
+    const next = Object.values(S.rev).map(r => r.due).sort()[0];
+    const sure = Object.values(S.rev).filter(r => r.b >= 3).length;
+    body = revList.length ? `<div class="win"><strong>Ripasso finito.</strong> Le domande sbagliate torneranno domani, quelle giuste tra qualche giorno.</div>` : "";
+    body += tracked
+      ? `<p class="lead">${dueQuestions().length ? "" : "Niente da ripassare oggi."} Stai seguendo ${tracked == 1 ? "una domanda" : tracked + " domande"}${sure ? `, di cui ${sure} ormai consolidate` : ""}.${next ? ` Il prossimo ripasso è ${next <= today() ? "oggi" : fmtDay(next)}.` : ""}</p>
+         <p><button id="early">Ripassa in anticipo</button></p>`
+      : `<p class="lead">Qui tornano le domande «Prevedi» delle lezioni, a intervalli sempre più lunghi: un giorno, due, quattro, otto e così via. Sbagliare riporta la domanda a domani. Rispondi alle domande in fondo a una lezione per cominciare.</p>
+         <p><a class="btn" href="#lezione-${LESSONS[0].id}">Vai alla prima lezione</a></p>`;
+  }
+  $("#main").innerHTML = `<p class="crumb">Ripasso</p><h1>Domande da ripassare</h1><div class="rev" id="rev">${body}</div>`;
+  const box = $("#rev");
+  box.onclick = e => {
+    const o = e.target.closest(".qo");
+    if (o && !o.disabled) {
+      const q = qs.find(x => x.qid == revList[revPos]);
+      revChosen = +o.dataset.o; schedule(q.qid, revChosen == qAnswer(q)); save();
+      renderNav(route()); ripassoView(); const nb = $("#revnext"); if (nb) nb.focus();
+    } else if (e.target.id == "revnext") { revPos++; revChosen = null; ripassoView(); const f = $("#rev .qo"); if (f) f.focus(); }
+    else if (e.target.id == "early") {
+      revList = Object.entries(S.rev).sort((a, b) => a[1].due.localeCompare(b[1].due)).slice(0, 5).map(x => x[0]);
+      revPos = 0; revChosen = null; ripassoView();
+    }
+  };
+}
+
+function practiceView(id) {
+  const i = PRACTICE.findIndex(p => p.id == id), p = PRACTICE[i], key = "pratica-" + p.id;
+  const nextP = PRACTICE[i + 1], prevP = PRACTICE[i - 1];
+  const next = nextP ? { label: "Prossimo esercizio: " + nextP.title, fn: () => go("a", nextP.id) } : null;
+  $("#main").innerHTML = `<p class="crumb">Allenamento · esercizio ${i + 1} di ${PRACTICE.length}</p>
+   <h1>${esc(p.title)}</h1>
+   <p class="lead">Qui non c'è un codice guidato: scrivi da te, poi i test controllano il risultato su input diversi, casi limite compresi.</p>
+   <p class="uses">Ripassa se serve: ${p.uses.map(u => `<a href="#lezione-${u}">${esc(lessonTitle(u))}</a>`).join(", ")}</p>
+   ${exerciseHTML(p, key)}
+   <div class="nav2">${prevP ? `<a class="btn" href="#allenamento-${prevP.id}">← ${esc(prevP.title)}</a>` : "<span></span>"}${nextP ? `<a class="btn" href="#allenamento-${nextP.id}">${esc(nextP.title)} →</a>` : `<a class="btn" href="#ripasso">Ripasso →</a>`}</div>`;
+  bindExercise(p, key, next);
+}
+
 function lessonView(id) {
   const i = LESSONS.findIndex(l => l.id == id), l = LESSONS[i];
   const nextL = LESSONS[i + 1], prevL = LESSONS[i - 1];
@@ -2503,10 +3422,12 @@ function lessonView(id) {
    <h1>${esc(l.title)}</h1>
    <div class="two"><div class="theory">${l.theory}</div>${codeBox("Esempio", l.example)}</div>
    ${l.sim ? simHTML(l.sim) : ""}
+   ${quizHTML(l)}
    ${exerciseHTML(l, l.id)}
    <div class="nav2">${prevL ? `<a class="btn" href="#lezione-${prevL.id}">← ${esc(prevL.title)}</a>` : "<span></span>"}${nextL ? `<a class="btn" href="#lezione-${nextL.id}">${esc(nextL.title)} →</a>` : `<a class="btn" href="#progetto-${PROJECTS[0].id}">Progetti guidati →</a>`}</div>`;
   bindExercise(l, l.id, next);
   if (l.sim) bindSim(l.sim);
+  bindQuiz(l);
 }
 
 function projectView(id) {
@@ -2517,7 +3438,7 @@ function projectView(id) {
   const st = p.steps[si], key = id + "-" + (si + 1), last = p.steps[p.steps.length - 1];
   const nextP = PROJECTS[pi + 1];
   const next = si < p.steps.length - 1 ? { label: "Passo successivo: " + p.steps[si + 1].title, fn: () => { S.step[id] = si + 1; save(); render(); scrollTo({ top: 0 }); } }
-    : nextP ? { label: "Prossimo progetto: " + nextP.title, fn: () => go("p", nextP.id) } : null;
+    : nextP ? { label: "Prossimo progetto: " + nextP.title, fn: () => go("p", nextP.id) } : { label: "Passa all'allenamento", fn: () => go("a", PRACTICE[0].id) };
   $("#main").innerHTML = `<p class="crumb">Progetto guidato ${pi + 1} di ${PROJECTS.length}</p>
    <h1>${esc(p.title)}</h1>
    <div class="hero"><div><p class="lead">${esc(p.intro)}</p><p class="uses">Userai: ${esc(p.uses)}</p></div>
@@ -2559,8 +3480,17 @@ function bindExercise(it, key, next) {
     }
     escMode = false;
   });
+  const hints = it.hints || (it.checks || []).map(c => c[2]), hb = $("#hint"), hbox = $("#hints");
+  let shown = 0;
+  const drawHints = () => {
+    hbox.innerHTML = hints.slice(0, shown).map((h, k) => `<p><b>Indizio ${k + 1}</b> ${esc(h)}</p>`).join("");
+    hb.textContent = shown < hints.length ? `Un indizio (${shown + 1} di ${hints.length})` : "Indizi finiti";
+    hb.disabled = shown >= hints.length;
+  };
+  hb.onclick = () => { if (shown < hints.length) { shown++; drawHints(); } };
+  drawHints();
   const draw = () => {
-    panel.innerHTML = panelHTML(it, state, next);
+    panel.innerHTML = (it.tests ? panelTestsHTML : panelHTML)(it, state, next);
     const nb = $("#next"); if (nb) nb.onclick = next.fn;
     const rb = $("#retry"); if (rb) rb.onclick = verify;
   };
@@ -2569,10 +3499,10 @@ function bindExercise(it, key, next) {
     const ctl = running = new AbortController(), code = ta.value;
     state = { phase: "running" }; vb.disabled = true; draw();
     if (innerWidth < 1150) panel.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion:reduce)").matches ? "auto" : "smooth", block: "start" });
-    const run = await runOnPlayground(code, ctl.signal);
+    const run = it.tests ? await runOnPlayground(code + "\n\n" + it.tests, ctl.signal, true) : await runOnPlayground(code, ctl.signal);
     if (ctl.signal.aborted || !panel.isConnected) return;
     running = null; vb.disabled = false;
-    const v = Verify.verdict(it, it.out, code, run);
+    const v = it.tests ? Verify.verdictTests(it, run) : Verify.verdict(it, it.out, code, run);
     state = { phase: "done", v, run };
     if (v.done) { S.done[key] = 1; save(); renderNav(route()); }
     draw();
@@ -2600,8 +3530,13 @@ function bindExercise(it, key, next) {
 function render() {
   const r = route();
   renderNav(r);
-  if (r.kind == "l") lessonView(r.id); else projectView(r.id);
-  document.title = (r.kind == "l" ? LESSONS.find(l => l.id == r.id).title : PROJECTS.find(p => p.id == r.id).title) + " · Rust, scrivendo";
+  if (r.kind != "r") revList = null;
+  if (r.kind == "l") lessonView(r.id);
+  else if (r.kind == "p") projectView(r.id);
+  else if (r.kind == "a") practiceView(r.id);
+  else ripassoView();
+  const t = r.kind == "l" ? lessonTitle(r.id) : r.kind == "p" ? PROJECTS.find(p => p.id == r.id).title : r.kind == "a" ? PRACTICE.find(p => p.id == r.id).title : "Ripasso";
+  document.title = t + " · Rust, scrivendo";
   $("#nav").classList.remove("open"); $("#navbtn").setAttribute("aria-expanded", "false");
 }
 addEventListener("hashchange", () => { render(); scrollTo({ top: 0 }); });

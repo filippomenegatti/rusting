@@ -51,6 +51,7 @@ nav a small{display:block;color:var(--mute);font-size:13px;font-weight:400}
 .dot.part{border-color:var(--ok);color:var(--ok)}
 .dot.old{border-color:var(--rust);color:var(--rust);border-style:dashed}
 .heur{font-weight:400;color:var(--mut);font-size:13px;margin-left:6px}
+.ext{font-size:13px;color:var(--mut);margin:8px 0 0;max-width:60ch}
 .vstat{margin:0 0 12px;font-size:15px}
 .vstat.ok{color:var(--ok);font-weight:600}
 .vstat.warn{color:var(--rustd)}
@@ -4546,6 +4547,8 @@ function projDone(p) { return p.steps.filter((s, i) => verified(p.id + "-" + (i 
 const OLD = "Superato con una versione precedente dell'app: premi Verifica per confermarlo";
 const dotHTML = (key, label) => verified(key) ? `<span class="dot done">✓</span>` : legacy(key) ? `<span class="dot old" title="${OLD}">↻</span>` : `<span class="dot">${label}</span>`;
 let navMsg = "";
+const BACKUP = KEY + "-prima-dell-import";
+const hasBackup = () => { try { return !!localStorage.getItem(BACKUP); } catch (e) { return false; } };
 function renderNav(r) {
   let h = "<h3>Le basi</h3>";
   h += LESSONS.map((l, i) => `<a href="#lezione-${l.id}" class="${r.kind == "l" && r.id == l.id ? "on" : ""}">${dotHTML(l.id, i + 1)}<span>${esc(l.title)}<small>${esc(l.short)}</small></span></a>`).join("");
@@ -4558,10 +4561,17 @@ function renderNav(r) {
   const due = dueQuestions().length, tracked = Object.keys(S.rev).length;
   h += `<h3>Ripasso</h3><a href="#ripasso" class="${r.kind == "r" ? "on" : ""}"><span class="dot ${due ? "part" : tracked ? "done" : ""}">${due || (tracked ? "✓" : "")}</span><span>Domande da ripassare<small>${due ? due + " da fare oggi" : tracked ? "niente per oggi" : "rispondi alle domande nelle lezioni"}</small></span></a>`;
   h += `<h3>I tuoi progressi</h3><div class="io"><button id="exp">Esporta</button><button id="imp">Importa</button><input type="file" id="impf" accept="application/json,.json" hidden></div>
+   ${hasBackup() ? `<p class="iomsg"><button id="undoimp">Annulla l'ultima importazione</button></p>` : ""}
    <p class="iomsg ${saveFailed ? "bad" : ""}" id="iomsg" aria-live="polite">${esc(saveFailed ? "Attenzione: il browser non riesce a salvare i progressi (memoria piena o navigazione privata). Esporta un file per non perderli." : navMsg || "Salvati in questo browser. Esporta un file per spostarli su un altro dispositivo.")}</p>`;
   $("#nav").innerHTML = h;
   $("#exp").onclick = exportProgress;
   $("#imp").onclick = () => $("#impf").click();
+  const ub = $("#undoimp");
+  if (ub) ub.onclick = () => {
+    try { S = Object.assign(Object.fromEntries(PARTS.map(k => [k, {}])), JSON.parse(localStorage.getItem(BACKUP))); } catch (e) { return; }
+    localStorage.removeItem(BACKUP); revList = null; save();
+    navMsg = "Ripristinati i progressi di prima dell'importazione."; render(); navMsg = "";
+  };
   $("#impf").onchange = e => importProgress(e.target.files[0]);
   const keys = items().map(x => x.key), done = keys.filter(verified).length, old = keys.filter(legacy).length;
   $("#progtxt").textContent = done + " di " + TOTAL + " esercizi completati" + (old ? ` · ${old} da riverificare` : "");
@@ -4590,6 +4600,7 @@ async function importProgress(file) {
     const next = validProgress(JSON.parse(await file.text()));
     const mine = Object.keys(S.done).length + Object.keys(S.code).length + Object.keys(S.quiz).length;
     if (mine && !confirm("L'importazione sostituisce i progressi salvati in questo browser. Se vuoi tenerli, annulla ed esportali prima. Continuare?")) return;
+    try { localStorage.setItem(BACKUP, JSON.stringify(S)); } catch (e) {}
     S = next; revList = null; save();
     const old = Object.keys(next.done).filter(legacy).length;
     navMsg = `Importati ${Object.keys(next.done).length} esercizi completati e ${Object.keys(next.code).length} codici salvati.` + (old ? ` ${old} vengono da una versione precedente e vanno riverificati.` : "");
@@ -4616,10 +4627,11 @@ function exerciseHTML(it, key) {
      <div class="edbar">
       <button class="pri" id="verify">Verifica</button>
       <button id="hint">Un indizio</button>
-      <a class="btn" id="playlink" href="#" target="_blank" rel="noopener">Apri nel Playground</a>
+      <a class="btn" id="playlink" href="#" target="_blank" rel="noopener">${it.tests ? "Apri nel Playground con i test" : "Apri nel Playground"}</a>
       <button id="sol">Mostra soluzione</button>
       <button id="reset">Ricomincia</button>
      </div>
+     <p class="ext">Verifica invia il codice a play.rust-lang.org, il servizio pubblico del progetto Rust che lo compila e lo esegue.${it.tests ? " Il link al Playground aggiunge i test in fondo al tuo codice: lì il pulsante diventa Test." : ""}</p>
     </div>
     <div class="panel" id="panel" aria-live="polite"></div>
    </div>
@@ -4905,7 +4917,7 @@ function bindExercise(it, key, next) {
   const paint = () => {
     const v = ta.value;
     pre.innerHTML = hl(v) + (v.endsWith("\n") ? " " : "");
-    pl.href = play(v);
+    pl.href = play(it.tests ? v + "\n\n" + it.tests : v);
   };
   const store = () => { if (ta.value === it.starter) delete S.code[key]; else S.code[key] = ta.value; save(); };
   const insert = t => { if (!document.execCommand || !document.execCommand("insertText", false, t)) { ta.setRangeText(t, ta.selectionStart, ta.selectionEnd, "end"); paint(); store(); invalidate("Il codice è cambiato dopo l'ultima verifica: premi di nuovo Verifica."); } };

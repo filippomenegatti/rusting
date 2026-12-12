@@ -166,6 +166,34 @@ const panel = page => page.locator("#panel").innerText();
     await page.close();
   });
 
+  // V2-08 e V2-09: link al Playground con i test, avviso del servizio esterno, annullare un import.
+  await block("V2-08/V2-09", async () => {
+    const PRACTICE = require("./practice.js"), p = PRACTICE.find(x => x.id == "secondo");
+    const { page, pg } = await fresh(browser, { code: { ciao: ciao.solution }, done: {}, step: {} });
+    await open(page, "allenamento-secondo");
+    const href = decodeURIComponent(await page.getAttribute("#playlink", "href"));
+    check(href.includes("mod tests") && /con i test/.test(await page.locator("#playlink").innerText()), "V2-08: il link al Playground non include i test");
+    check(/play\.rust-lang\.org/.test(await page.locator(".ext").innerText()), "V2-08: manca l'avviso del servizio esterno");
+    // Un test rinominato non viene eseguito: l'esercizio non passa e il pannello lo dice.
+    await page.fill("#code", p.solution);
+    await page.click("#verify"); await pg.wait();
+    const names = [...p.tests.matchAll(/fn (\w+)\(/g)].map(m => m[1]).slice(1);
+    const lines = names.map(n => `test tests::${n} ... ok`).join("\n");
+    await pg.ok("\nrunning " + names.length + " tests\n" + lines + "\n\ntest result: ok. " + names.length + " passed; 0 failed; 0 ignored; 0 measured; 0 filtered out\n");
+    await page.waitForFunction(() => !document.querySelector("#panel h3.wait"));
+    check(/Test non eseguiti/.test(await panel(page)) && !(await stored(page)).done?.["pratica-secondo"], "V2-06: un test mancante non viene segnalato o l'esercizio passa");
+    // Import e annullamento: si torna esattamente ai progressi di prima.
+    const before = await stored(page);
+    const file = path.join(require("os").tmpdir(), "rusting-altro.json");
+    require("fs").writeFileSync(file, JSON.stringify({ app: "rusting", schema: 3, code: {}, done: { variabili: 1 }, step: {}, quiz: {}, rev: {} }));
+    await page.setInputFiles("#impf", file); await page.waitForSelector("#undoimp");
+    check(!(await stored(page)).code?.ciao, "V2-09: l'import non ha sostituito i progressi");
+    await page.click("#undoimp"); await page.waitForTimeout(100);
+    check(JSON.stringify((await stored(page)).code) == JSON.stringify(before.code) && !(await page.locator("#undoimp").count()), "V2-09: annullare l'import non ripristina i progressi");
+    check(!page.errors.length, "errori JavaScript:", page.errors);
+    await page.close();
+  });
+
   // Mobile: niente scorrimento orizzontale nelle viste principali.
   await block("mobile", async () => {
     const { page } = await fresh(browser, null, { viewport: { width: 390, height: 844 } });

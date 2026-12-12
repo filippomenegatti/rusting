@@ -26,7 +26,9 @@ Il pulsante **Verifica** invia il codice al [Rust Playground](https://play.rust-
 2. l'**output** coincide con quello atteso (a meno degli spazi a fine riga);
 3. rispetta gli **obiettivi didattici** dell'esercizio, per esempio "usa la variabile `nome`" o "usa `map` e `collect`".
 
-Negli esercizi di allenamento e in alcuni passi dei progetti applicati il codice viene compilato insieme ai test (come con `cargo test`): l'esercizio è superato quando passano tutti. Per ogni test fallito l'app mostra il messaggio dell'asserzione, dove `left` è il valore del tuo codice e `right` quello atteso.
+Gli obiettivi didattici sono un controllo indicativo sul testo del codice, separato dalla verifica del comportamento: ignorano commenti e contenuto delle stringhe (anche raw), ma non riconoscono il codice morto. Servono a guidare, non a impedire di imbrogliare: le soluzioni sono comunque pubbliche.
+
+Negli esercizi di allenamento e in alcuni passi dei progetti applicati il codice viene compilato insieme ai test (come con `cargo test`): l'esercizio è superato quando il processo termina con successo e sono stati eseguiti, e superati, esattamente i test previsti, compresi quelli che scrivi tu; un test mancante o ignorato non vale. Il link «Apri nel Playground con i test» aggiunge i test in fondo al tuo codice. Per ogni test fallito l'app mostra il messaggio dell'asserzione, dove `left` è il valore del tuo codice e `right` quello atteso.
 
 Gli errori del compilatore vengono mostrati come li restituisce `rustc`, senza i warning, così l'errore vero è il primo che leggi. Se l'output è sbagliato, l'app mette a confronto il tuo output e quello atteso.
 
@@ -58,6 +60,7 @@ Ogni esercizio superato registra la versione del verificatore e un'impronta del 
 | `index.src.html` | Interfaccia (HTML, CSS, JS) con il segnaposto `/*DATA*/` |
 | `build.js` | Genera `index.html` inserendo `verify.js`, `logic.js`, `sim.js`, `content.js`, `quiz.js`, `practice.js`, `applied.js` e `outs.json` |
 | `test.js` | Compila con `rustc` soluzioni, codici iniziali e casi di prova, e controlla gli esiti della verifica |
+| `smoke.js` | Prova manuale del contratto con il Playground vero (CORS, programma, test) |
 | `ui-test.js` | Test dell'interfaccia nel browser con il Playground simulato |
 | `fixtures.js` | Casi di prova: soluzioni sbagliate da rifiutare e alternative valide da accettare |
 | `outs.json` | Output atteso di ogni esercizio, generato dalle soluzioni di riferimento |
@@ -66,6 +69,7 @@ Ogni esercizio superato registra la versione del verificatore e un'impronta del 
 ## Limiti
 
 - Il Playground non legge file, non ha un terminale e non accede alla rete: nei progetti applicati i dati sono costanti nel codice e gli argomenti sono passati a una funzione. Il codice «in un progetto vero» mostra come collegarli a file e argomenti reali.
+- Il lettore JSON del progetto è un sottoinsieme dichiarato: niente escape nelle stringhe né esponenti, e accetta numeri come `01` che lo standard rifiuta.
 - Gli esercizi usano solo la libreria standard, perché `test.js` li verifica con `rustc` senza scaricare crate. I crate `csv` e `serde` compaiono solo negli esempi.
 - Niente benchmark Python/Rust: tempi misurati su un server condiviso come il Playground non sarebbero riproducibili.
 
@@ -79,6 +83,7 @@ node test.js --write-outs   # rigenera outs.json dopo aver cambiato una soluzion
 node build.js               # rigenera index.html
 node build.js --check       # controlla che index.html sia aggiornato
 node ui-test.js             # test dell'interfaccia (serve Playwright: npm install --no-save playwright)
+node smoke.js               # prova manuale con il Playground vero (serve la rete)
 ```
 
 `test.js` controlla che:
@@ -93,4 +98,4 @@ node ui-test.js             # test dell'interfaccia (serve Playwright: npm insta
 
 `ui-test.js` apre l'app in Chromium con il Playground simulato, risposte trattenute e orologio fisso, e controlla: modifiche, Ricomincia e cambio di pagina durante una verifica; completamenti delle versioni precedenti; esportazione e importazione; opzioni mescolate; calendario del ripasso; assenza di scorrimento orizzontale su mobile. Non contatta il Playground vero, quindi la CI non dipende da un servizio pubblico.
 
-La CI su GitHub Actions (`.github/workflows/ci.yml`) esegue `node test.js`, `node build.js --check` e `node ui-test.js` a ogni push e pull request. Una CI verde non prova che il Playground vero risponda: per quello serve una prova manuale nel browser.
+La CI su GitHub Actions (`.github/workflows/ci.yml`) esegue `node test.js`, `node build.js --check` e `node ui-test.js` a ogni push e pull request. Una CI verde non prova che il Playground vero risponda: per quello c'è `node smoke.js`, da lanciare a mano.

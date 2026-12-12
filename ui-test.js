@@ -1,0 +1,183 @@
+// Test dell'interfaccia nel browser, con il Rust Playground simulato: niente rete,
+// risposte trattenute a comando e orologio fisso. Esce con codice 1 se qualcosa fallisce.
+//   node ui-test.js            (serve Playwright con Chromium: npm install --no-save playwright)
+const path = require("path");
+const { chromium } = require("playwright");
+const { LESSONS } = require("./content.js");
+const QUIZ = require("./quiz.js");
+const OUTS = require("./outs.json");
+
+const URL = "file://" + path.resolve(__dirname, "index.html");
+const KEY = "rust-scrivendo-v1";
+const ciao = LESSONS.find(l => l.id == "ciao");
+let failures = 0;
+const check = (cond, ...msg) => { if (!cond) { failures++; console.error("FAIL", ...msg); } };
+
+// Playground simulato. Ogni richiesta resta in sospeso finché il test non la rilascia.
+function playground(page) {
+  const pending = [];
+  page.route("https://play.rust-lang.org/execute", route => { pending.push(route); });
+  const answer = (route, body) => route.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify(body) }).catch(() => {});
+  return {
+    count: () => pending.length,
+    async wait(n = 1) { for (let i = 0; i < 100 && pending.length < n; i++) await page.waitForTimeout(20); if (pending.length < n) throw new Error("nessuna richiesta al Playground"); },
+    ok: (stdout, i = pending.length - 1) => answer(pending[i], { success: true, stdout, stderr: "", exitDetail: "" }),
+  };
+}
+
+async function fresh(browser, state, opts = {}) {
+  const page = await browser.newPage(opts);
+  page.setDefaultTimeout(5000);
+  const errors = [];
+  page.on("pageerror", e => errors.push(e.message));
+  page.on("dialog", d => d.accept());
+  await page.clock.setFixedTime(new Date("2026-12-12T10:00:00"));
+  await page.goto(URL + "#ripasso");
+  await page.evaluate(([k, s]) => { localStorage.clear(); if (s) localStorage.setItem(k, JSON.stringify(s)); }, [KEY, state]);
+  const pg = playground(page);
+  page.errors = errors;
+  return { page, pg };
+}
+const stored = page => page.evaluate(k => JSON.parse(localStorage.getItem(k) || "{}"), KEY);
+const open = async (page, hash) => { await page.goto(URL + "#" + hash); await page.reload(); await page.waitForSelector("#main h1"); };
+const panel = page => page.locator("#panel").innerText();
+
+(async () => {
+  const browser = await chromium.launch();
+  const block = async (name, fn) => { try { await fn(); } catch (e) { failures++; console.error("FAIL", name + ":", e.message.split("\n")[0]); } };
+
+  // V2-01: un esito arrivato dopo una modifica non vale per il codice nuovo.
+  await block("V2-01", async () => {
+    const { page, pg } = await fresh(browser, null);
+    await open(page, "lezione-ciao");
+    await page.fill("#code", ciao.solution);
+    await page.click("#verify"); await pg.wait();
+    await page.locator("#code").press("End"); await page.keyboard.type(" // ritocco");
+    check(await page.locator("#verify").isEnabled(), "V2-01: Verifica resta bloccato dopo una modifica durante la richiesta");
+    check(/durante la verifica/.test(await panel(page)), "V2-01: manca l'avviso di modifica durante la verifica");
+    await pg.ok(ciao.out); await page.waitForTimeout(150);
+    check(!(await stored(page)).done?.ciao, "V2-01: esercizio segnato completato con un esito vecchio");
+    check(!(await page.locator("#next").count()), "V2-01: pulsante avanti mostrato per codice non verificato");
+
+    // Verifica riuscita, poi modifica: il traguardo resta, l'esito no.
+    await page.click("#verify"); await pg.wait(2); await pg.ok(ciao.out); await page.waitForSelector("#panel .win");
+    const s1 = await stored(page);
+    check(s1.done?.ciao === 1 && s1.ok?.ciao?.v === 2, "V2-01: completamento verificato non registrato", JSON.stringify(s1.ok));
+    await page.locator("#code").press("End"); await page.keyboard.type("\n");
+    const t = await panel(page);
+    check(/cambiato dopo l'ultima verifica/.test(t) && !(await page.locator("#next").count()), "V2-01: dopo una modifica il pannello resta verde", t);
+    await page.click("#reset"); await page.click("#reset");
+    check(/è cambiato da allora/.test(await panel(page)), "V2-01: dopo Ricomincia manca la distinzione tra traguardo e codice attuale");
+
+    // Ricomincia e navigazione durante una richiesta: nessun esito, nessun pulsante bloccato.
+    await page.fill("#code", ciao.solution);
+    await page.click("#verify"); await pg.wait(3);
+    await page.click("#reset"); await page.click("#reset");
+    check(await page.locator("#verify").isEnabled(), "V2-01: Verifica bloccato dopo Ricomincia durante la richiesta");
+    await page.fill("#code", ciao.solution);
+    await page.evaluate(k => { const s = JSON.parse(localStorage.getItem(k)); delete s.done.ciao; delete s.ok.ciao; localStorage.setItem(k, JSON.stringify(s)); }, KEY);
+    await page.reload(); await page.waitForSelector("#code");
+    await page.click("#verify"); await pg.wait(4);
+    await page.goto(URL + "#ripasso"); await page.waitForTimeout(50);
+    await pg.ok(ciao.out); await page.waitForTimeout(150);
+    check(!(await stored(page)).done?.ciao, "V2-01: esito accettato dopo aver cambiato pagina");
+    check(!page.errors.length, "errori JavaScript:", page.errors);
+    await page.close();
+  });
+
+  // V2-02: i completamenti della versione precedente non risultano verificati.
+  await block("V2-02", async () => {
+    const bob = ciao.solution.replace('"Ada"', '"Bob"');
+    const { page, pg } = await fresh(browser, { code: { ciao: bob }, done: { ciao: 1 }, step: {} });
+    await open(page, "lezione-ciao");
+    const prog = await page.locator("#progtxt").innerText();
+    check(/^0 di \d+ esercizi completati · 1 da riverificare$/.test(prog), "V2-02: contatore", prog);
+    check(await page.locator('nav a[href="#lezione-ciao"] .dot.old').count() == 1, "V2-02: manca il segno da riverificare nell'indice");
+    check(/versione precedente/.test(await panel(page)), "V2-02: il pannello non segnala il completamento precedente");
+    check((await page.inputValue("#code")) == bob, "V2-02: codice salvato perso");
+    // Riverificato con il codice giusto, diventa verificato.
+    await page.fill("#code", ciao.solution);
+    await page.click("#verify"); await pg.wait(); await pg.ok(ciao.out); await page.waitForSelector("#panel .win");
+    check(/^1 di \d+ esercizi completati$/.test(await page.locator("#progtxt").innerText()), "V2-02: dopo la riverifica il contatore non sale");
+
+    // Esporta (schema 3) e reimporta: nessuna perdita, il completamento resta verificato.
+    const [dl] = await Promise.all([page.waitForEvent("download"), page.click("#exp")]);
+    const file = await dl.path(), data = JSON.parse(require("fs").readFileSync(file, "utf8"));
+    check(data.schema == 3 && data.ok?.ciao?.v == 2, "V2-02: esportazione senza verifica", JSON.stringify(data.ok));
+    await page.evaluate(k => localStorage.removeItem(k), KEY); await page.reload();
+    await page.setInputFiles("#impf", file); await page.waitForTimeout(200);
+    check(/^1 di \d+ esercizi completati$/.test(await page.locator("#progtxt").innerText()), "V2-02: reimportando un file recente si perde la verifica");
+    // Un file dello schema 2 porta i traguardi, ma da riverificare.
+    const old = { app: "rusting", schema: 2, code: { ciao: bob }, done: { ciao: 1, variabili: 1 }, step: {}, quiz: {}, rev: {} };
+    require("fs").writeFileSync(file, JSON.stringify(old));
+    await page.setInputFiles("#impf", file); await page.waitForTimeout(200);
+    check(/· 2 da riverificare$/.test(await page.locator("#progtxt").innerText()), "V2-02: import schema 2", await page.locator("#progtxt").innerText());
+    check(!page.errors.length, "errori JavaScript:", page.errors);
+    await page.close();
+  });
+
+  // V2-03 e V2-04: opzioni mescolate per tentativo e calendario del ripasso.
+  await block("V2-03/V2-04", async () => {
+    const { page } = await fresh(browser, null);
+    const lid = Object.keys(QUIZ).find(k => QUIZ[k].some(q => q.kind == "output"));
+    const k = QUIZ[lid].findIndex(q => q.kind == "output"), q = QUIZ[lid][k], qid = lid + "-" + (k + 1);
+    await open(page, "lezione-" + lid);
+    const card = page.locator(`.qz[data-q="${qid}"]`);
+    const orders = new Set();
+    let firstOrder = await card.locator(".qo").evaluateAll(b => b.map(x => x.dataset.o).join());
+    orders.add(firstOrder);
+    // Risposta giusta: marcata giusta anche con l'ordine mescolato.
+    await card.locator(`.qo[data-o="${q.answer}"]`).click();
+    check(/Giusto/.test(await card.innerText()), "V2-03: risposta giusta non riconosciuta dopo il mescolamento");
+    let s = await stored(page);
+    check(JSON.stringify(s.rev[qid]) == JSON.stringify({ b: 0, due: "2026-12-13" }), "V2-04: prima risposta giusta non fissata a domani", JSON.stringify(s.rev[qid]));
+    await page.reload(); await page.waitForSelector(`.qz[data-q="${qid}"]`);
+    check((await card.locator(".qo").evaluateAll(b => b.map(x => x.dataset.o).join())) == firstOrder, "V2-03: l'ordine cambia ricaricando una risposta già data");
+    for (let t = 0; t < 5; t++) {
+      await card.locator(".qretry").click();
+      orders.add(await card.locator(".qo").evaluateAll(b => b.map(x => x.dataset.o).join()));
+      await card.locator(".qo").first().click();
+    }
+    check(orders.size > 1, "V2-03: l'ordine delle opzioni non cambia tra un tentativo e l'altro");
+    s = await stored(page);
+    check(JSON.stringify(s.rev[qid]) == JSON.stringify({ b: 0, due: "2026-12-13" }), "V2-04: i nuovi tentativi in lezione hanno cambiato il calendario");
+
+    // Ripasso anticipato: una risposta giusta non sposta il calendario.
+    await open(page, "ripasso");
+    await page.click("#early");
+    await page.locator(`#rev .qo[data-o="${q.answer}"]`).click();
+    s = await stored(page);
+    check(JSON.stringify(s.rev[qid]) == JSON.stringify({ b: 0, due: "2026-12-13" }), "V2-04: il ripasso anticipato ha promosso la domanda", JSON.stringify(s.rev[qid]));
+    // Ripasso dovuto: il giorno dopo una risposta giusta va a +2 giorni.
+    await page.clock.setFixedTime(new Date("2026-12-13T10:00:00"));
+    await open(page, "ripasso");
+    await page.locator(`#rev .qo[data-o="${q.answer}"]`).click();
+    s = await stored(page);
+    check(JSON.stringify(s.rev[qid]) == JSON.stringify({ b: 1, due: "2026-12-15" }), "V2-04: ripasso dovuto giusto", JSON.stringify(s.rev[qid]));
+    // Import durante una sessione di ripasso: la sessione riparte dai dati importati.
+    await page.evaluate(([k, id]) => { const s = JSON.parse(localStorage.getItem(k)); s.rev[id].due = "2026-12-13"; localStorage.setItem(k, JSON.stringify(s)); }, [KEY, qid]);
+    await open(page, "ripasso");
+    check(await page.locator("#rev .qz").count() == 1, "V2-04: domanda dovuta non proposta");
+    const file = path.join(require("os").tmpdir(), "rusting-vuoto.json");
+    require("fs").writeFileSync(file, JSON.stringify({ app: "rusting", schema: 3, done: {}, code: {}, quiz: {}, rev: {} }));
+    await page.setInputFiles("#impf", file); await page.waitForTimeout(200);
+    check(await page.locator("#rev .qz").count() == 0, "V2-04: dopo l'import il ripasso mostra ancora la vecchia sessione");
+    check(!page.errors.length, "errori JavaScript:", page.errors);
+    await page.close();
+  });
+
+  // Mobile: niente scorrimento orizzontale nelle viste principali.
+  await block("mobile", async () => {
+    const { page } = await fresh(browser, null, { viewport: { width: 390, height: 844 } });
+    for (const h of ["lezione-ciao", "lezione-prestiti", "progetto-csv", "allenamento-correggi", "ripasso"]) {
+      await open(page, h);
+      const w = await page.evaluate(() => document.documentElement.scrollWidth);
+      check(w <= 390, "mobile:", h, "è largo", w);
+    }
+    await page.close();
+  });
+
+  await browser.close();
+  console.log(failures ? `${failures} errori` : "OK: interfaccia");
+  process.exitCode = failures ? 1 : 0;
+})().catch(e => { console.error(e); process.exitCode = 1; });

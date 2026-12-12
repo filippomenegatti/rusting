@@ -21,3 +21,18 @@ jobs:
         run: node test.js
       - name: Controlla che index.html sia aggiornato
         run: node build.js --check
+
+  ui:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Installa Playwright e Chromium
+        run: |
+          npm install --no-save playwright@1.63.0
+          npx playwright install --with-deps chromium
+      - name: Test dell'interfaccia (Playground simulato, niente rete)
+        run: node ui-test.js

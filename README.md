@@ -15,7 +15,7 @@ Una web app per imparare Rust in italiano, scrivendo codice.
   - *Riga di comando per i log*: argomenti con gli slice pattern, comandi, funzioni testabili e un test scritto da te.
 
   Ogni progetto finisce con l'equivalente «in un progetto vero» (Cargo, `csv`, `serde`, `std::env::args`, `std::fs`).
-- **Ripasso a intervalli crescenti**: le domande a cui hai risposto tornano dopo 1, 2, 4, 8, 16 e 32 giorni; una risposta sbagliata riporta la domanda a domani.
+- **Ripasso a intervalli crescenti**: la prima risposta a una domanda la fa tornare il giorno dopo; poi, a ogni risposta giusta nel ripasso, l'intervallo passa a 2, 4, 8, 16 e 32 giorni, e una risposta sbagliata la riporta a domani. Il «ripasso in anticipo» è solo pratica: le risposte giuste non spostano il calendario. Le opzioni delle domande di output sono mescolate a ogni tentativo.
 - **Indizi graduali** in ogni esercizio, uno alla volta, prima di arrivare alla soluzione completa.
 
 ## Come funziona la verifica
@@ -30,13 +30,19 @@ Negli esercizi di allenamento e in alcuni passi dei progetti applicati il codice
 
 Gli errori del compilatore vengono mostrati come li restituisce `rustc`, senza i warning, così l'errore vero è il primo che leggi. Se l'output è sbagliato, l'app mette a confronto il tuo output e quello atteso.
 
+L'esito vale solo per il codice verificato: se modifichi il codice durante la verifica, la richiesta viene annullata; se lo modifichi dopo, l'esito sparisce e serve una nuova verifica. Un esercizio superato resta un traguardo, ma l'app mostra se il codice attuale è proprio quello che lo ha superato.
+
+Il codice viene inviato al Playground, un servizio esterno gestito dal progetto Rust.
+
 Se il Playground non è raggiungibile (sei offline, va in timeout o risponde con un errore), l'app lo dice esplicitamente. In quel caso mostra solo un *controllo preliminare* della struttura del codice e non segna l'esercizio come completato.
 
 Il Playground è un servizio pubblico del progetto Rust, usato anche da mdBook per eseguire il codice da siti esterni. Non è però un'API con garanzie di disponibilità, quindi l'app gestisce il caso in cui non risponde.
 
 ## Progressi
 
-I progressi (codice scritto, esercizi completati, passo raggiunto nei progetti, risposte alle domande e calendario del ripasso) restano nel `localStorage` del browser. Con **Esporta** e **Importa**, in fondo all'indice, puoi salvarli in un file JSON e spostarli su un altro dispositivo. L'importazione accetta solo file esportati dall'app, anche dalle versioni precedenti, e scarta i dati che non riconosce.
+I progressi (codice scritto, esercizi completati, passo raggiunto nei progetti, risposte alle domande e calendario del ripasso) restano nel `localStorage` del browser. Con **Esporta** e **Importa**, in fondo all'indice, puoi salvarli in un file JSON e spostarli su un altro dispositivo. L'importazione accetta solo file esportati dall'app, anche dalle versioni precedenti, scarta i dati che non riconosce e chiede conferma prima di sostituire i progressi presenti.
+
+Ogni esercizio superato registra la versione del verificatore e un'impronta del codice. Gli esercizi segnati come completati da una versione precedente dell'app, che controllava solo la struttura del codice senza compilarlo, restano visibili con il segno ↻ «da riverificare»: il codice salvato non si perde, e basta premere Verifica per confermarli.
 
 ## Struttura
 
@@ -44,13 +50,15 @@ I progressi (codice scritto, esercizi completati, passo raggiunto nei progetti, 
 |---|---|
 | `content.js` | Lezioni e progetti: teoria, esempi, codice iniziale, soluzioni, obiettivi didattici |
 | `verify.js` | Logica di verifica condivisa tra app e test |
+| `logic.js` | Funzioni pure dell'app: calendario del ripasso, ordine delle opzioni, validazione dei progressi |
 | `sim.js` | Scenari del simulatore di memoria |
 | `quiz.js` | Domande «Prevedi» di ogni lezione: compila o no, quale output |
 | `practice.js` | Esercizi di allenamento: consegna, indizi, soluzione e test |
 | `applied.js` | Progetti di Rust applicato (CSV, JSON, riga di comando), con passi verificati dall'output o dai test |
 | `index.src.html` | Interfaccia (HTML, CSS, JS) con il segnaposto `/*DATA*/` |
-| `build.js` | Genera `index.html` inserendo `verify.js`, `sim.js`, `content.js`, `quiz.js`, `practice.js`, `applied.js` e `outs.json` |
+| `build.js` | Genera `index.html` inserendo `verify.js`, `logic.js`, `sim.js`, `content.js`, `quiz.js`, `practice.js`, `applied.js` e `outs.json` |
 | `test.js` | Compila con `rustc` soluzioni, codici iniziali e casi di prova, e controlla gli esiti della verifica |
+| `ui-test.js` | Test dell'interfaccia nel browser con il Playground simulato |
 | `fixtures.js` | Casi di prova: soluzioni sbagliate da rifiutare e alternative valide da accettare |
 | `outs.json` | Output atteso di ogni esercizio, generato dalle soluzioni di riferimento |
 | `index.html` | Pagina pubblicata su GitHub Pages (generata, non modificarla a mano) |
@@ -70,6 +78,7 @@ node test.js                # verifica tutto; esce con codice 1 se qualcosa non 
 node test.js --write-outs   # rigenera outs.json dopo aver cambiato una soluzione
 node build.js               # rigenera index.html
 node build.js --check       # controlla che index.html sia aggiornato
+node ui-test.js             # test dell'interfaccia (serve Playwright: npm install --no-save playwright)
 ```
 
 `test.js` controlla che:
@@ -79,6 +88,9 @@ node build.js --check       # controlla che index.html sia aggiornato
 - ogni soluzione di allenamento o di un passo con test superi i test, e nessun codice iniziale li superi;
 - ogni domanda «Prevedi» abbia la risposta giusta: il codice viene compilato ed eseguito con `rustc`;
 - ogni caso in `fixtures.js` venga accettato o rifiutato come previsto;
-- gli scenari del simulatore siano coerenti (righe evidenziate valide, frecce verso elementi presenti).
+- gli scenari del simulatore siano coerenti (righe evidenziate valide, frecce verso elementi presenti);
+- le funzioni di `logic.js` diano i risultati attesi con date fittizie (fine mese, anni bisestili, ora legale).
 
-La CI su GitHub Actions (`.github/workflows/ci.yml`) esegue `node test.js` e `node build.js --check` a ogni push e pull request.
+`ui-test.js` apre l'app in Chromium con il Playground simulato, risposte trattenute e orologio fisso, e controlla: modifiche, Ricomincia e cambio di pagina durante una verifica; completamenti delle versioni precedenti; esportazione e importazione; opzioni mescolate; calendario del ripasso; assenza di scorrimento orizzontale su mobile. Non contatta il Playground vero, quindi la CI non dipende da un servizio pubblico.
+
+La CI su GitHub Actions (`.github/workflows/ci.yml`) esegue `node test.js`, `node build.js --check` e `node ui-test.js` a ogni push e pull request. Una CI verde non prova che il Playground vero risponda: per quello serve una prova manuale nel browser.

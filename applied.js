@@ -452,6 +452,11 @@ return [
 {
 id: "csv", title: "Analizzatore CSV", short: "Leggere, pulire e aggregare dati tabellari",
 uses: "lines, split, Result, Option, BTreeMap, iteratori",
+overview: `<div class="ovg"><div><h4>Obiettivo</h4><p>Dalle vendite di un negozio, un riepilogo per regione: pezzi venduti e incasso, più l'elenco delle righe scartate e del perché.</p>
+<h4>In ingresso</h4><p>Un testo CSV con un'intestazione (<code>data,regione,prodotto,quantita,prezzo</code>) e nove righe, alcune sporche: una quantità vuota, un campo mancante, una quantità scritta in lettere.</p>
+<h4>Cosa supporta, e cosa no</h4><p>Campi separati da virgole, senza virgolette: un campo come <code>"Rossi, Mario"</code> non viene gestito. Prezzi con al massimo due decimali. Per un CSV vero si usa il crate <code>csv</code>, che vedrai alla fine.</p></div>
+<div><h4>Il flusso</h4><ol class="flow"><li><b>testo</b> → <code>lines()</code> → una riga alla volta</li><li><b>riga</b> → <code>split(',')</code> → i campi (passo 1)</li><li><b>campi</b> → <code>leggi_riga</code> → <code>Result&lt;Vendita, String&gt;</code> (passo 2)</li><li><code>Ok</code>: una <code>Vendita</code>, con la quantità come <code>Option&lt;u32&gt;</code>, perché può mancare; <code>Err</code>: la riga viene scartata con il suo motivo (passo 3)</li><li><b>vendite</b> → <code>BTreeMap</code> regione → totali → tabella (passo 4)</li></ol>
+<h4>Le funzioni che scriverai</h4><ul><li><code>centesimi(&amp;str) -&gt; Result&lt;u32, String&gt;</code>: un prezzo come <code>"3.50"</code> in centesimi;</li><li><code>leggi_riga(&amp;str) -&gt; Result&lt;Vendita, String&gt;</code>: una riga in una struct, o il motivo per cui non si può;</li><li>il <code>main</code> che conta, scarta e aggrega.</li></ul></div></div>`,
 intro: "Prendi un file di vendite con righe incomplete e valori sbagliati, trasforma ogni riga in una struct, decidi cosa fare dei dati mancanti e calcola un riepilogo per regione: quello che faresti con pandas, scritto in Rust con la sola libreria standard.",
 steps: [
 {
@@ -698,6 +703,11 @@ exampleTitle: "In un progetto vero",
 {
 id: "json", title: "Lettore JSON", short: "Un parser ricorsivo e dati con tipi espliciti",
 uses: "enum, match, ricorsione, Result, Vec<char>, Display",
+overview: `<div class="ovg"><div><h4>Obiettivo</h4><p>Leggere un testo JSON in un valore Rust, e poi convertirlo in una struct con tipi precisi e messaggi d'errore chiari.</p>
+<h4>Cosa supporta, e cosa no</h4><p>Un sottoinsieme di JSON, scelto per restare breve:</p><ul><li><code>null</code>, <code>true</code>, <code>false</code>;</li><li>numeri semplici, come <code>-12</code> o <code>3.5</code> (niente esponenti come <code>1e3</code>, e qualche forma che il JSON vero rifiuta, come <code>01</code>, viene accettata);</li><li>stringhe senza sequenze di escape come <code>\\"</code> o <code>\\n</code>;</li><li>array e oggetti, anche annidati.</li></ul><p>Per JSON vero si usa il crate <code>serde_json</code>, che vedrai alla fine.</p></div>
+<div><h4>Il flusso</h4><ol class="flow"><li><b>testo</b> → <code>Parser</code>: i caratteri in un <code>Vec&lt;char&gt;</code> e una posizione</li><li><code>valore()</code> guarda il primo carattere e sceglie: <code>n</code> → null, cifra → numero, <code>"</code> → stringa, <code>[</code> → array, <code>{</code> → oggetto</li><li>il risultato è un <code>Json</code>, l'enum del passo 1</li><li><code>Json</code> → struct <code>Utente</code>, con un errore per ogni campo mancante o del tipo sbagliato (passo 4)</li></ol>
+<h4>La ricorsione, su <code>[1, [2]]</code></h4><ol class="flow"><li><code>valore()</code> vede <code>[</code> e chiama <code>array()</code></li><li><code>array()</code> chiama <code>valore()</code>: legge <code>1</code>, poi trova una virgola</li><li><code>array()</code> chiama di nuovo <code>valore()</code>, che vede <code>[</code> e chiama un <em>secondo</em> <code>array()</code></li><li>il secondo <code>array()</code> legge <code>2</code>, trova <code>]</code> e restituisce <code>Arr([Num(2)])</code></li><li>il primo <code>array()</code> lo aggiunge, trova <code>]</code> e restituisce <code>Arr([Num(1), Arr([Num(2)])])</code></li></ol>
+<h4>Le funzioni che scriverai</h4><ul><li><code>a_testo</code> (passo 1), <code>numero</code> e <code>valore</code> (passo 2), <code>array</code> (passo 3), la conversione in <code>Utente</code> (passo 4).</li></ul></div></div>`,
 intro: "Scrivi da zero un lettore di JSON: un enum per rappresentare qualsiasi valore, un parser ricorsivo che trasforma il testo in quell'enum, poi la conversione verso una struct con tipi precisi e messaggi d'errore chiari. È una versione semplificata di quello che json.loads fa per te in Python, e che serde fa in Rust: legge un sottoinsieme di JSON, dichiarato passo per passo.",
 steps: [
 {
@@ -1013,6 +1023,11 @@ exampleTitle: "In un progetto vero",
 {
 id: "log", title: "Riga di comando per i log", short: "Argomenti, comandi e test di un piccolo programma",
 uses: "splitn, Option e ?, enum, slice pattern, closure, test",
+overview: `<div class="ovg"><div><h4>Obiettivo</h4><p>Un programma da terminale che legge un file di log e risponde a tre comandi: <code>conta</code>, <code>filtra LIVELLO</code>, <code>cerca PAROLA</code>.</p>
+<h4>In ingresso</h4><p>Gli argomenti del programma e il testo del log: righe come <code>2026-03-01 08:01:10 ERROR connessione fallita</code>, più qualche riga rotta da ignorare.</p>
+<h4>Quattro parti separate</h4><ul><li><b>lettura</b>: dal testo ai dati, <code>leggi_voce</code> e <code>leggi_argomenti</code>;</li><li><b>comandi</b>: un enum <code>Comando</code>, una variante per comando;</li><li><b>logica</b>: <code>esegui</code> e <code>principale</code> ricevono dati e restituiscono testo, senza leggere file né stampare: sono <em>funzioni pure</em>, e per questo si provano con i test;</li><li><b>ingresso e uscita</b>: solo nel <code>main</code> del programma vero, che legge argomenti e file e stampa il risultato (lo vedi alla fine, nel riquadro «In un progetto vero»).</li></ul></div>
+<div><h4>Il flusso</h4><ol class="flow"><li><b>argomenti</b> → <code>leggi_argomenti</code> → <code>Result&lt;Comando, String&gt;</code> (passo 2)</li><li><b>testo</b> → <code>lines()</code> → <code>leggi_voce</code> → <code>Option&lt;Voce&gt;</code>: le righe rotte diventano <code>None</code> e si scartano (passo 1)</li><li><code>esegui(&amp;Comando, &amp;[Voce])</code> → il testo da stampare (passo 3)</li><li><code>principale</code> mette insieme tutto e restituisce <code>Result&lt;String, String&gt;</code>; i test lo provano (passo 4)</li></ol>
+<h4>Prima di cominciare</h4><p>Nell'ultimo passo scriverai un test tuo: se non l'hai ancora fatto, guarda la sezione sui test di <a href="#lezione-cargo">Cargo, moduli e test</a>.</p></div></div>`,
 intro: "Costruisci un programma da terminale che legge un file di log e risponde a tre comandi: conta le voci per livello, filtra per livello, cerca una parola. Lo dividi in funzioni che non toccano terminale e file, così puoi provarlo con i test, come faresti con pytest.",
 steps: [
 {

@@ -4,17 +4,20 @@ Una web app per imparare Rust in italiano, scrivendo codice.
 
 **Provala online: https://filippomenegatti.github.io/rusting/**
 
-- **16 lezioni sulle basi**: variabili, tipi, funzioni, controllo di flusso, stack e heap con `Copy` e `Clone`, ownership, prestiti mutabili e borrow checker, struct, enum e `match`, collezioni, gestione degli errori, trait, generics, lifetimes, iteratori e closure. Ogni lezione spiega il *perché* con frammenti di codice brevi, gli errori del compilatore che incontrerai (`E0384`, `E0382`, `E0502`…) e, dove serve, il confronto con Python.
+- **17 lezioni sulle basi**: variabili, tipi, funzioni, controllo di flusso, stack e heap con `Copy` e `Clone`, ownership, prestiti mutabili e borrow checker, struct, enum e `match`, collezioni, gestione degli errori, trait, generics, lifetimes, iteratori e closure, e infine Cargo, moduli e test (`#[test]`, `cargo test`, come leggere la firma di una funzione nella documentazione). Ogni lezione spiega il *perché* con frammenti di codice brevi, gli errori del compilatore che incontrerai (`E0384`, `E0382`, `E0502`…) e, dove serve, il confronto con Python.
+- **Struttura di ogni lezione**: obiettivi, lezioni da sapere prima, indice delle sezioni, esempi svolti riga per riga, approfondimenti facoltativi chiusi di default e un riepilogo finale. I termini tecnici si aprono con un clic e sono raccolti nel **glossario** italiano/inglese.
+- **Esito di ogni frammento**: sotto ogni esempio della teoria c'è l'output atteso, oppure l'errore del compilatore (`E0382`…) spiegato in italiano con il link alla documentazione ufficiale, e il link per aprirlo nel Playground. L'esito è già scritto nella pagina: aprirla non contatta il Playground.
+- **Prove a piccoli passi**: prima dell'esercizio finale di ogni lezione, 1–3 prove brevi su un solo concetto alla volta, ciascuna verificata e salvata a parte. Se un esercizio usa una sintassi non ancora spiegata, un riquadro «Da sapere per questo esercizio» la spiega lì.
 - **Simulatore di memoria**: nelle lezioni su memoria, ownership, prestiti e lifetimes uno schema passo passo mostra stack, heap e riferimenti per move, borrow, clone, `Copy`, conflitti tra prestiti e riferimenti pendenti.
 - **3 progetti guidati da 4 passi ciascuno**: un disegno ASCII, uno scontrino della spesa, un analizzatore di testo con istogramma.
-- **Domande «Prevedi»** in ogni lezione (38 in tutto): prima di scrivere codice, indovini se un frammento compila o cosa stampa, e leggi perché.
+- **Domande «Prevedi»** in ogni lezione (52 in tutto): prima di scrivere codice, indovini se un frammento compila, cosa stampa o *perché* il compilatore lo rifiuta, e leggi la spiegazione.
 - **8 esercizi di allenamento** senza codice guidato: scrivi la funzione da zero e una serie di test la controlla su input diversi e casi limite. Uno degli esercizi è un programma da correggere, con errori di compilazione e un bug di logica.
 - **3 progetti di Rust applicato**, pensati per chi viene da Python e dall'analisi dati:
   - *Analizzatore CSV*: righe incomplete, valori mancanti con `Option`, errori con `Result`, aggregazione per regione con `BTreeMap`;
   - *Lettore JSON*: un enum ricorsivo, un parser scritto da zero e la conversione verso una struct con errori tipizzati;
   - *Riga di comando per i log*: argomenti con gli slice pattern, comandi, funzioni testabili e un test scritto da te.
 
-  Ogni progetto finisce con l'equivalente «in un progetto vero» (Cargo, `csv`, `serde`, `std::env::args`, `std::fs`).
+  Ogni progetto si apre con una panoramica (obiettivo, cosa è supportato e cosa no, flusso dei dati, funzioni da scrivere) e finisce con l'equivalente «in un progetto vero» (Cargo, `csv`, `serde`, `std::env::args`, `std::fs`).
 - **Ripasso a intervalli crescenti**: la prima risposta a una domanda la fa tornare il giorno dopo; poi, a ogni risposta giusta nel ripasso, l'intervallo passa a 2, 4, 8, 16 e 32 giorni, e una risposta sbagliata la riporta a domani. Il «ripasso in anticipo» è solo pratica: le risposte giuste non spostano il calendario. Le opzioni delle domande di output sono mescolate a ogni tentativo.
 - **Indizi graduali** in ogni esercizio, uno alla volta, prima di arrivare alla soluzione completa.
 
@@ -51,6 +54,7 @@ Ogni esercizio superato registra la versione del verificatore e un'impronta del 
 | File | Contenuto |
 |---|---|
 | `content.js` | Lezioni e progetti: teoria, esempi, codice iniziale, soluzioni, obiettivi didattici |
+| `prereq.js` | Mappa dei prerequisiti: per ogni costrutto, la lezione che lo introduce |
 | `verify.js` | Logica di verifica condivisa tra app e test |
 | `logic.js` | Funzioni pure dell'app: calendario del ripasso, ordine delle opzioni, validazione dei progressi |
 | `sim.js` | Scenari del simulatore di memoria |
@@ -58,7 +62,7 @@ Ogni esercizio superato registra la versione del verificatore e un'impronta del 
 | `practice.js` | Esercizi di allenamento: consegna, indizi, soluzione e test |
 | `applied.js` | Progetti di Rust applicato (CSV, JSON, riga di comando), con passi verificati dall'output o dai test |
 | `index.src.html` | Interfaccia (HTML, CSS, JS) con il segnaposto `/*DATA*/` |
-| `build.js` | Genera `index.html` inserendo `verify.js`, `logic.js`, `sim.js`, `content.js`, `quiz.js`, `practice.js`, `applied.js` e `outs.json` |
+| `build.js` | Genera `index.html` inserendo `verify.js`, `prereq.js`, `logic.js`, `sim.js`, `content.js`, `quiz.js`, `practice.js`, `applied.js` e `outs.json` |
 | `test.js` | Compila con `rustc` soluzioni, codici iniziali e casi di prova, e controlla gli esiti della verifica |
 | `smoke.js` | Prova manuale del contratto con il Playground vero (CORS, programma, test) |
 | `ui-test.js` | Test dell'interfaccia nel browser con il Playground simulato |
@@ -71,6 +75,8 @@ Ogni esercizio superato registra la versione del verificatore e un'impronta del 
 - Il Playground non legge file, non ha un terminale e non accede alla rete: nei progetti applicati i dati sono costanti nel codice e gli argomenti sono passati a una funzione. Il codice «in un progetto vero» mostra come collegarli a file e argomenti reali.
 - Il lettore JSON del progetto è un sottoinsieme dichiarato: niente escape nelle stringhe né esponenti, e accetta numeri come `01` che lo standard rifiuta.
 - Gli esercizi usano solo la libreria standard, perché `test.js` li verifica con `rustc` senza scaricare crate. I crate `csv` e `serde` compaiono solo negli esempi.
+- La mappa dei prerequisiti riconosce i costrutti con espressioni regolari: è un controllo euristico, non un'analisi del codice.
+- Il simulatore di memoria invita a prevedere il passo successivo, ma non raccoglie la previsione.
 - Niente benchmark Python/Rust: tempi misurati su un server condiviso come il Playground non sarebbero riproducibili.
 
 ## Sviluppo
@@ -92,11 +98,14 @@ node smoke.js               # prova manuale con il Playground vero (serve la ret
 - nessun codice iniziale superi già la verifica;
 - ogni soluzione di allenamento o di un passo con test superi i test, e nessun codice iniziale li superi;
 - ogni domanda «Prevedi» abbia la risposta giusta: il codice viene compilato ed eseguito con `rustc`;
-- ogni frammento di codice nella teoria delle lezioni compili e stampi l'output indicato, oppure fallisca con l'errore dichiarato (per esempio `E0384`);
+- ogni frammento di codice nella teoria delle lezioni compili e stampi l'output indicato, oppure fallisca con l'errore dichiarato (per esempio `E0384`), che deve avere una spiegazione in italiano; i frammenti senza `fn main` vengono racchiusi con la stessa regola usata dal link al Playground;
+- ogni domanda «perché» usi codice che fallisce davvero con l'errore indicato;
+- nessun esempio, frammento, prova o esercizio usi una sintassi introdotta in una lezione successiva, a meno che la lezione non la anticipi o la spieghi nel riquadro «Da sapere»;
+- ogni lezione abbia obiettivi, prerequisiti (solo lezioni precedenti) e riepilogo, e ogni prova abbia consegna e verifica;
 - ogni caso in `fixtures.js` venga accettato o rifiutato come previsto;
 - gli scenari del simulatore siano coerenti (righe evidenziate valide, frecce verso elementi presenti);
 - le funzioni di `logic.js` diano i risultati attesi con date fittizie (fine mese, anni bisestili, ora legale).
 
-`ui-test.js` apre l'app in Chromium con il Playground simulato, risposte trattenute e orologio fisso, e controlla: modifiche, Ricomincia e cambio di pagina durante una verifica; completamenti delle versioni precedenti; esportazione e importazione; opzioni mescolate; calendario del ripasso; assenza di scorrimento orizzontale su mobile. Non contatta il Playground vero, quindi la CI non dipende da un servizio pubblico.
+`ui-test.js` apre l'app in Chromium con il Playground simulato, risposte trattenute e orologio fisso, e controlla: modifiche, Ricomincia e cambio di pagina durante una verifica; completamenti delle versioni precedenti; esportazione e importazione; opzioni mescolate; calendario del ripasso; esiti dei frammenti e link al Playground (senza richieste al caricamento); prove a piccoli passi salvate con la propria chiave; riquadro «Da sapere», indice, glossario, domande «perché» e panoramiche dei progetti; assenza di scorrimento orizzontale su mobile. Non contatta il Playground vero, quindi la CI non dipende da un servizio pubblico.
 
 La CI su GitHub Actions (`.github/workflows/ci.yml`) esegue `node test.js`, `node build.js --check` e `node ui-test.js` a ogni push e pull request. Una CI verde non prova che il Playground vero risponda: per quello c'è `node smoke.js`, da lanciare a mano.

@@ -146,7 +146,12 @@ const Verify = (() => {
     return { ...base, ...more, kind: "runtime" }; // test tutti superati ma processo terminato con errore
   }
 
-  return { EDITION, VERSION, lex, strip, norm, cleanErr, goals, fromPlayground, verdict, parseTests, verdictTests };
+  // Un frammento della teoria senza fn main viene eseguito dentro un fn main.
+  // La stessa regola vale per test.js e per il link al Playground sotto ogni frammento.
+  const snipProgram = src => /\bfn\s+main\s*\(/.test(src) ? src
+    : "fn main() {\n" + src.split("\n").map(l => l ? "    " + l : l).join("\n") + "\n}\n";
+
+  return { EDITION, VERSION, lex, strip, snipProgram, norm, cleanErr, goals, fromPlayground, verdict, parseTests, verdictTests };
 })();
 
 if (typeof module !== "undefined") module.exports = Verify;

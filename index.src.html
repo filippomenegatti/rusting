@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Rust, scrivendo</title>
-<meta name="claude:search" content="Corso interattivo di Rust in italiano: sedici lezioni sulle basi, con un simulatore visivo di stack e heap, e tre progetti guidati in cui scrivi il codice in un editor con evidenziazione; domande per prevedere se il codice compila e cosa stampa, esercizi di allenamento verificati con test, progetti applicati su CSV, JSON e un programma a riga di comando, ripasso a intervalli crescenti; lo compili ed esegui sul Rust Playground con il pulsante Verifica e confronti l'output con quello atteso. Banda color ruggine con un granchio, editor scuro e pannello di verifica. Simile a un tutorial interattivo o a un playground di programmazione.">
+<meta name="claude:search" content="Corso interattivo di Rust in italiano: diciassette lezioni sulle basi, con un simulatore visivo di stack e heap, e tre progetti guidati in cui scrivi il codice in un editor con evidenziazione; domande per prevedere se il codice compila e cosa stampa, esercizi di allenamento verificati con test, progetti applicati su CSV, JSON e un programma a riga di comando, ripasso a intervalli crescenti; lo compili ed esegui sul Rust Playground con il pulsante Verifica e confronti l'output con quello atteso. Banda color ruggine con un granchio, editor scuro e pannello di verifica. Simile a un tutorial interattivo o a un playground di programmazione.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Alfa+Slab+One&family=Fira+Sans:ital,wght@0,400;0,500;0,600;1,400&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
 <style>
@@ -77,6 +77,52 @@ main h2{font-size:clamp(24px,2.6vw,30px);margin:34px 0 12px}
 .theory th,.theory td{border:1px solid var(--line);padding:6px 10px;text-align:left;vertical-align:top}
 .theory th{background:var(--panel)}
 @media (min-width:981px){.two>.box{position:sticky;top:16px;max-height:calc(100vh - 32px);overflow:auto}}
+.theory pre.snip+.snipfoot{display:flex;justify-content:space-between;align-items:flex-start;gap:2px 14px;flex-wrap:wrap;margin:-10px 0 18px;max-width:66ch;font-size:14.5px;line-height:1.45}
+.snipres{margin:0;flex:1 1 240px;min-width:0}
+details.snipres summary{cursor:pointer;color:var(--rustd);font-weight:600;padding:4px 0}
+details.snipres .term{margin:4px 0 0}
+.snipres.err{padding:4px 0}
+.snipres.err b{color:var(--bad)}
+.snipplay{padding:4px 0;font-weight:500;white-space:nowrap}
+.snipplay small{display:block;color:var(--mute);font-weight:400;font-size:12.5px;text-align:right}
+.theory .deep{border:1.5px solid var(--line);border-radius:10px;padding:2px 14px;margin:14px 0 18px;max-width:66ch}
+.theory .deep>summary{cursor:pointer;font-weight:600;padding:10px 0;color:var(--rustd)}
+.theory .deep[open]>summary{border-bottom:1px solid var(--line);margin-bottom:8px}
+.theory .walk{margin:12px 0 20px;max-width:66ch}
+.theory .walkh{font-weight:700;margin:0 0 4px;color:var(--rustd)}
+.theory .walk ol{margin:0 0 0;padding-left:1.4em}
+.theory .walk li{margin:0 0 8px}
+.theory .walk li code{display:inline-block;margin-right:6px}
+.theory .walk li span{display:block}
+.theory .recap{background:var(--okbg);border-radius:12px;padding:4px 16px 8px;margin:26px 0 0;max-width:66ch}
+.theory .recap h3{margin-top:12px}
+.lhead{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:8px 32px;background:var(--panel);border-radius:12px;padding:6px 20px 12px;margin:14px 0 6px}
+.lhead h2.mini{font:600 14px/1.2 "Fira Sans",sans-serif;color:var(--mute);margin:12px 0 6px;text-transform:none}
+.lhead ul,.lhead ol{margin:0;padding-left:1.2em}
+.lhead p{margin:0}
+.toc button{min-height:32px;padding:2px 0;border:0;background:none;color:var(--rustd);text-decoration:underline;text-align:left;font-size:15px}
+.gl{display:inline}
+.glt{display:inline;min-height:0;padding:0;border:0;border-radius:0;background:none;color:inherit;font:inherit;border-bottom:1.5px dotted var(--rustd);cursor:help}
+.glt[aria-expanded="true"]{color:var(--rustd)}
+.gld{display:block;background:var(--panel);border-left:3px solid var(--rustd);border-radius:0 8px 8px 0;padding:6px 12px;margin:4px 0 8px;font-size:15px}
+.gld[hidden]{display:none}
+.glos dt{font-weight:700;margin-top:14px}
+.glos dd{margin:2px 0 0;max-width:70ch}
+.local{background:var(--panel);border-radius:10px;padding:8px 16px;margin:0 0 16px;max-width:75ch}
+.local p{margin:0 0 4px}
+.local dt{font-weight:600;margin-top:6px}
+.local dd{margin:0 0 4px}
+.acth{font:700 19px/1.3 "Fira Sans",sans-serif;margin:18px 0 6px}
+.acts{margin-top:8px}
+@media (max-width:980px){.lhead{grid-template-columns:minmax(0,1fr)}}
+.overview{border:1.5px solid var(--line);border-radius:12px;padding:2px 18px;margin:18px 0 4px}
+.overview>summary{cursor:pointer;font-weight:600;padding:12px 0;color:var(--rustd)}
+.ovg{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:4px 32px;padding-bottom:10px}
+.ovg h4{font:600 15px/1.3 "Fira Sans",sans-serif;margin:12px 0 4px}
+.ovg p,.ovg li{font-size:15.5px}
+.ovg ul,.ovg ol{padding-left:1.3em;margin:0}
+.flow li{margin:0 0 4px}
+@media (max-width:980px){.ovg{grid-template-columns:minmax(0,1fr)}}
 .box h3{font:600 15px/1.2 "Fira Sans",sans-serif;color:var(--mute);margin:0 0 8px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
 .box h3 span{display:flex;gap:8px}
 .box h3 button,.box h3 .btn{min-height:36px;font-size:14px;padding:0 12px}
@@ -233,7 +279,7 @@ details.tests pre{margin-top:8px}
   </svg>
   <div class="t">
    <h1>Rust, scrivendo</h1>
-   <p>Sedici lezioni sulle basi, tre progetti guidati, otto esercizi di allenamento e tre progetti di Rust applicato: CSV, JSON e riga di comando. Prevedi, scrivi il codice, verificalo sul compilatore vero e ripassa.</p>
+   <p>Diciassette lezioni sulle basi, tre progetti guidati, otto esercizi di allenamento e tre progetti di Rust applicato: CSV, JSON e riga di comando. Prevedi, scrivi il codice, verificalo sul compilatore vero e ripassa.</p>
   </div>
   <div class="prog"><span id="progtxt">0 di 48 esercizi completati</span><div class="bar"><i id="progbar" style="width:0"></i></div></div>
  </div>
@@ -271,7 +317,6 @@ const term = (label, text, cls = "") => `<pre class="term ${cls}" data-l="${esc(
 for (const p of APPLIED) { p.applied = true; PROJECTS.push(p); }
 const GUIDED = PROJECTS.filter(p => !p.applied);
 PROJECTS.forEach(p => p.steps.forEach((s, i) => { if (!s.out && !s.tests) s.out = OUTS[p.id + "-" + (i + 1)]; }));
-const TOTAL = LESSONS.length + PROJECTS.reduce((a, p) => a + p.steps.length, 0) + PRACTICE.length;
 const pad = n => String(n).padStart(2, "0");
 const ymd = d => d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
 const today = () => ymd(new Date());
@@ -316,7 +361,8 @@ async function runOnPlayground(code, signal, tests = false) {
 
 /* ---------- routing ---------- */
 function items() {
-  const a = LESSONS.map((l, i) => ({ kind: "l", id: l.id, key: l.id, i }));
+  // Ogni lezione: prima le prove a piccoli passi (chiave lezione.prova), poi l'esercizio (chiave lezione).
+  const a = LESSONS.flatMap((l, i) => [...(l.drills || []).map(d => ({ kind: "l", id: l.id, key: l.id + "." + d.id, i })), { kind: "l", id: l.id, key: l.id, i }]);
   const proj = p => p.steps.forEach((s, si) => a.push({ kind: "p", id: p.id, key: p.id + "-" + (si + 1), si }));
   GUIDED.forEach(proj);
   PRACTICE.forEach(p => a.push({ kind: "a", id: p.id, key: "pratica-" + p.id }));
@@ -330,12 +376,13 @@ function route() {
   if ((m = h.match(/^progetto-(.+)$/)) && PROJECTS.some(p => p.id == m[1])) return { kind: "p", id: m[1] };
   if ((m = h.match(/^allenamento-(.+)$/)) && PRACTICE.some(p => p.id == m[1])) return { kind: "a", id: m[1] };
   if (h == "ripasso") return { kind: "r", id: "ripasso" };
+  if (h == "glossario") return { kind: "g", id: "glossario" };
   const first = items().find(x => !S.done[x.key]) || items()[0];
   if (first.kind == "p") S.step[first.id] = first.si;
   return { kind: first.kind, id: first.id };
 }
 function go(kind, id) {
-  const h = ({ l: "lezione-", p: "progetto-", a: "allenamento-", r: "" })[kind] + id;
+  const h = ({ l: "lezione-", p: "progetto-", a: "allenamento-", r: "", g: "" })[kind] + id;
   if (location.hash.slice(1) == h) render(); else location.hash = h;
 }
 
@@ -357,6 +404,7 @@ function renderNav(r) {
   h += "<h3>Rust applicato</h3>" + APPLIED.map(projLink).join("");
   const due = dueQuestions().length, tracked = Object.keys(S.rev).length;
   h += `<h3>Ripasso</h3><a href="#ripasso" class="${r.kind == "r" ? "on" : ""}"><span class="dot ${due ? "part" : tracked ? "done" : ""}">${due || (tracked ? "✓" : "")}</span><span>Domande da ripassare<small>${due ? due + " da fare oggi" : tracked ? "niente per oggi" : "rispondi alle domande nelle lezioni"}</small></span></a>`;
+  h += `<a href="#glossario" class="${r.kind == "g" ? "on" : ""}"><span class="dot">A</span><span>Glossario<small>i termini del corso, in italiano e in inglese</small></span></a>`;
   h += `<h3>I tuoi progressi</h3><div class="io"><button id="exp">Esporta</button><button id="imp">Importa</button><input type="file" id="impf" accept="application/json,.json" hidden></div>
    ${hasBackup() ? `<p class="iomsg"><button id="undoimp">Annulla l'ultima importazione</button></p>` : ""}
    <p class="iomsg ${saveFailed ? "bad" : ""}" id="iomsg" aria-live="polite">${esc(saveFailed ? "Attenzione: il browser non riesce a salvare i progressi (memoria piena o navigazione privata). Esporta un file per non perderli." : navMsg || "Salvati in questo browser. Esporta un file per spostarli su un altro dispositivo.")}</p>`;
@@ -371,8 +419,8 @@ function renderNav(r) {
   };
   $("#impf").onchange = e => importProgress(e.target.files[0]);
   const keys = items().map(x => x.key), done = keys.filter(verified).length, old = keys.filter(legacy).length;
-  $("#progtxt").textContent = done + " di " + TOTAL + " esercizi completati" + (old ? ` · ${old} da riverificare` : "");
-  $("#progbar").style.width = (done / TOTAL * 100) + "%";
+  $("#progtxt").textContent = done + " di " + keys.length + " esercizi completati" + (old ? ` · ${old} da riverificare` : "");
+  $("#progbar").style.width = (done / keys.length * 100) + "%";
 }
 function exportProgress() {
   const data = { app: "rusting", schema: 3, exported: new Date().toString(), ...Object.fromEntries(PARTS.map(k => [k, S[k]])) };
@@ -410,11 +458,16 @@ async function importProgress(file) {
 function codeBox(title, code) {
   return `<div class="box"><h3>${title}<span><button data-copy>Copia</button><a class="btn" href="${play(code)}" target="_blank" rel="noopener">Playground</a></span></h3><pre class="code">${hl(code)}</pre></div>`;
 }
-function exerciseHTML(it, key) {
+// Riquadro «Da sapere»: sintassi non ancora spiegata dalle lezioni, spiegata qui o fornita già scritta.
+const localHTML = it => it.local ? `<div class="local"><p><b>Da sapere per questo esercizio</b></p><dl>${Object.entries(it.local).filter(([k, v]) => v).map(([k, v]) => `<dt>${esc((PREREQ.find(p => p.id == k) || {}).what || k)}</dt><dd>${v}</dd>`).join("")}</dl></div>` : "";
+function exerciseHTML(it, key, tabs = "", heading = "") {
   const code = S.code[key] ?? it.starter;
-  return `<section class="ex" aria-labelledby="ex-h">
+  return `<section class="ex" id="ex" aria-labelledby="ex-h">
    <h2 id="ex-h">Tocca a te</h2>
+   ${tabs}
+   ${heading ? `<h3 class="acth">${esc(heading)}</h3>` : ""}
    <p class="task">${it.task}</p>
+   ${localHTML(it)}
    <div class="hints" id="hints" aria-live="polite"></div>
    ${it.tests ? `<details class="tests"><summary>I test che il tuo codice deve superare</summary><pre class="code">${hl(it.tests)}</pre></details>` : ""}
    <div class="exg">
@@ -496,7 +549,7 @@ const SIM_TAG = { moved: "spostata", dropped: "eliminata", uninit: "senza valore
 function simHTML(ids) {
   return `<section class="simw" aria-labelledby="sim-h">
    <h2 id="sim-h">Guarda cosa succede in memoria</h2>
-   <p class="simcap">Schema concettuale: semplifica la memoria reale, che il compilatore può riorganizzare.</p>
+   <p class="simcap">Schema concettuale: semplifica la memoria reale, che il compilatore può riorganizzare. Prima di premere Avanti, prova a dire cosa cambierà: quale variabile nasce, quale non si può più usare, cosa viene liberato.</p>
    <div class="sim" id="sim">
     ${ids.length > 1 ? `<div class="simtabs" role="tablist">${ids.map((id, i) => `<button role="tab" data-sim="${id}" aria-selected="${i == 0}">${esc(SIMS[id].title)}</button>`).join("")}</div>` : ""}
     <div class="simg">
@@ -572,10 +625,11 @@ function bindSim(ids) {
 const lessonTitle = id => (LESSONS.find(l => l.id == id) || {}).title || id;
 function allQuestions() { return Object.entries(QUIZ).flatMap(([lid, qs]) => qs.map((q, i) => ({ ...q, lid, qid: lid + "-" + (i + 1) }))); }
 const qOptions = q => q.kind == "compila" ? ["Compila", "Non compila"] : q.options;
+const QASK = { compila: "Questo codice compila?", output: "Cosa stampa questo programma?", perche: "Questo codice non compila. Perché?" };
 const qAnswer = q => q.kind == "compila" ? (q.compiles ? 0 : 1) : q.answer;
 // Ordine di visualizzazione delle opzioni: le domande di output vengono mescolate a ogni
 // tentativo (seme stabile, così un ricaricamento non cambia l'ordine); Compila/Non compila no.
-const qOrder = (q, seed) => q.kind == "output" ? Logic.order(q.options.length, q.qid + ":" + seed) : qOptions(q).map((o, i) => i);
+const qOrder = (q, seed) => q.kind != "compila" ? Logic.order(q.options.length, q.qid + ":" + seed) : qOptions(q).map((o, i) => i);
 function dueQuestions() { const t = today(); return allQuestions().filter(q => S.rev[q.qid] && S.rev[q.qid].due <= t).sort((a, b) => S.rev[a.qid].due.localeCompare(S.rev[b.qid].due)); }
 // Ripetizione dilazionata (vedi Logic.review): mode è "first", "due" o "early".
 function schedule(qid, correct, mode) { S.rev[qid] = Logic.review(S.rev[qid], correct, today(), mode); }
@@ -587,7 +641,7 @@ function quizCardHTML(q, chosen, opts = {}) {
     return `<button class="qo ${cls}" data-o="${i}" ${done ? "disabled" : ""} aria-pressed="${i === chosen}">${body}</button>`;
   }).join("");
   return `<div class="qz" data-q="${q.qid}">
-   <p class="qq">${q.kind == "compila" ? "Questo codice compila?" : "Cosa stampa questo programma?"}${opts.lesson ? ` <a href="#lezione-${q.lid}">${esc(lessonTitle(q.lid))}</a>` : ""}</p>
+   <p class="qq">${q.ask ? esc(q.ask) : QASK[q.kind]}${opts.lesson ? ` <a href="#lezione-${q.lid}">${esc(lessonTitle(q.lid))}</a>` : ""}</p>
    <pre class="code">${hl(q.code)}</pre>
    <div class="qopts ${q.kind}">${btns}</div>
    ${done ? `<p class="qwhy ${chosen == ans ? "ok" : "no"}"><strong>${chosen == ans ? "Giusto." : "Non proprio."}</strong> ${esc(q.why)}</p>` : ""}
@@ -667,20 +721,62 @@ function practiceView(id) {
   bindExercise(p, key, next);
 }
 
+// Attività scelta in ogni lezione (solo in memoria): di default la prima non ancora superata.
+const actSel = {};
+const lessonActs = l => [...(l.drills || []).map((d, k) => ({ it: d, key: l.id + "." + d.id, label: "Prova " + (k + 1), name: d.title })), { it: l, key: l.id, label: "Esercizio", name: "Mettilo insieme" }];
 function lessonView(id) {
   const i = LESSONS.findIndex(l => l.id == id), l = LESSONS[i];
   const nextL = LESSONS[i + 1], prevL = LESSONS[i - 1];
-  const next = nextL ? { label: "Prossima lezione: " + nextL.title, fn: () => go("l", nextL.id) } : { label: "Inizia il primo progetto", fn: () => go("p", PROJECTS[0].id) };
+  const acts = lessonActs(l);
+  // Di default la prima attività non superata; se però hai già lavorato all'esercizio
+  // principale (codice salvato o traguardo), si riapre quello.
+  if (actSel[id] === undefined || actSel[id] >= acts.length) {
+    const k = acts.findIndex(a => !verified(a.key));
+    actSel[id] = k < 0 || S.code[l.id] !== undefined || S.done[l.id] ? acts.length - 1 : k;
+  }
+  const needs = (l.needs || []).map(n => `<a href="#lezione-${n}">${esc(lessonTitle(n))}</a>`).join(", ");
   $("#main").innerHTML = `<p class="crumb">Le basi · lezione ${i + 1} di ${LESSONS.length}</p>
    <h1>${esc(l.title)}</h1>
-   <div class="two"><div class="theory">${l.theory}</div>${codeBox("Esempio", l.example)}</div>
+   ${l.goals ? `<div class="lhead">
+     <div><h2 class="mini">Alla fine saprai</h2><ul>${l.goals.map(g => `<li>${g}</li>`).join("")}</ul></div>
+     <div><h2 class="mini">Prima ti serve</h2><p>${needs || "Niente: si parte da qui."}</p>
+      <h2 class="mini">In questa lezione</h2><ol class="toc" id="toc"></ol></div>
+    </div>` : ""}
+   <div class="two"><div class="theory">${l.theory}${l.recap ? `<div class="recap"><h3>In breve</h3><ul>${l.recap.map(r => `<li>${r}</li>`).join("")}</ul></div>` : ""}</div>${codeBox("Esempio", l.example)}</div>
    ${l.sim ? simHTML(l.sim) : ""}
    ${quizHTML(l)}
-   ${exerciseHTML(l, l.id)}
+   <div id="exwrap"></div>
    <div class="nav2">${prevL ? `<a class="btn" href="#lezione-${prevL.id}">← ${esc(prevL.title)}</a>` : "<span></span>"}${nextL ? `<a class="btn" href="#lezione-${nextL.id}">${esc(nextL.title)} →</a>` : `<a class="btn" href="#progetto-${PROJECTS[0].id}">Progetti guidati →</a>`}</div>`;
-  bindExercise(l, l.id, next);
+  // Indice della lezione: pulsanti che scorrono alla sezione (gli hash # sono usati dal routing).
+  const toc = $("#toc");
+  if (toc) {
+    const hs = [...document.querySelectorAll(".theory > h3, .theory .recap > h3")];
+    toc.innerHTML = hs.map((h, k) => `<li><button type="button" data-to="${k}">${esc(h.textContent)}</button></li>`).join("") + `<li><button type="button" data-to="ex">${acts.length > 1 ? "Prove ed esercizio" : "Esercizio"}</button></li>`;
+    toc.onclick = e => { const b = e.target.closest("[data-to]"); if (!b) return; const t = b.dataset.to == "ex" ? $("#ex") : hs[+b.dataset.to]; t.scrollIntoView({ block: "start" }); t.setAttribute("tabindex", "-1"); t.focus({ preventScroll: true }); };
+  }
+  drawAct(l, i);
   if (l.sim) bindSim(l.sim);
   bindQuiz(l);
+}
+// Aggiorna le schede delle prove dopo una verifica, senza ridisegnare l'editor.
+function refreshActs() {
+  document.querySelectorAll("[data-act]").forEach(b => {
+    const k = b.dataset.key, ok = verified(k);
+    b.classList.toggle("done", ok);
+    b.querySelector("b").textContent = b.dataset.label + (ok ? " · fatto" : legacy(k) ? " · da riverificare" : "");
+  });
+}
+function drawAct(l, i) {
+  const acts = lessonActs(l), k = actSel[l.id], a = acts[k], nextL = LESSONS[i + 1];
+  const tabs = acts.length > 1 ? `<p class="simcap">${acts.length - 1 == 1 ? "Una prova breve" : acts.length - 1 + " prove brevi"}, una novità alla volta, prima dell'esercizio che le mette insieme.</p>
+    <div class="steps acts" role="tablist">${acts.map((x, j) => `<button role="tab" aria-selected="${j == k}" data-act="${j}" data-key="${x.key}" data-label="${x.label}" class="${j == k ? "on" : ""} ${verified(x.key) ? "done" : ""}"><b>${x.label}${verified(x.key) ? " · fatto" : legacy(x.key) ? " · da riverificare" : ""}</b>${esc(x.name)}</button>`).join("")}</div>` : "";
+  const next = k < acts.length - 1
+    ? { label: (k + 1 < acts.length - 1 ? "Prossima prova: " + acts[k + 1].name : "Passa all'esercizio"), fn: () => { actSel[l.id] = k + 1; drawAct(l, i); $("#ex").scrollIntoView({ block: "start" }); } }
+    : nextL ? { label: "Prossima lezione: " + nextL.title, fn: () => go("l", nextL.id) } : { label: "Inizia il primo progetto", fn: () => go("p", PROJECTS[0].id) };
+  $("#exwrap").innerHTML = exerciseHTML(a.it, a.key, tabs, acts.length > 1 ? a.name : "");
+  document.querySelectorAll("[data-act]").forEach(b => b.onclick = () => { actSel[l.id] = +b.dataset.act; drawAct(l, i); $("[data-act].on").focus(); });
+  decorate($("#exwrap"));
+  bindExercise(a.it, a.key, next);
 }
 
 function projectView(id) {
@@ -697,6 +793,7 @@ function projectView(id) {
    <h1>${esc(p.title)}</h1>
    <div class="hero"><div><p class="lead">${esc(p.intro)}</p><p class="uses">Userai: ${esc(p.uses)}</p></div>
     <div>${term(shown == last ? "Il risultato finale" : "Un risultato del progetto", shown.out)}</div></div>
+   ${p.overview ? `<details class="overview" ${si == 0 ? "open" : ""}><summary>Il progetto in breve: obiettivo, dati, flusso e funzioni</summary>${p.overview}</details>` : ""}
    <div class="steps" role="tablist">${p.steps.map((s, k) => `<button role="tab" aria-selected="${k == si}" data-step="${k}" class="${k == si ? "on" : ""} ${verified(id + "-" + (k + 1)) ? "done" : ""}"><b>Passo ${k + 1}${verified(id + "-" + (k + 1)) ? " · fatto" : legacy(id + "-" + (k + 1)) ? " · da riverificare" : ""}</b>${esc(s.title)}</button>`).join("")}</div>
    <h2>${esc(st.title)}</h2>
    ${st.example ? `<div class="two"><div class="theory">${st.theory}</div>${codeBox(st.exampleTitle || "Esempio", st.example)}</div>` : `<div class="theory">${st.theory}</div>`}
@@ -779,7 +876,7 @@ function bindExercise(it, key, next) {
     if (ta.value !== code) { state = { phase: "idle", note: "Hai modificato il codice durante la verifica: premi di nuovo Verifica." }; draw(); return; }
     const v = it.tests ? Verify.verdictTests(it, run, code) : Verify.verdict(it, it.out, code, run);
     state = { phase: "done", v, run };
-    if (v.done) { S.done[key] = 1; S.ok[key] = { v: Verify.VERSION, h: Logic.hash(code) }; save(); renderNav(route()); }
+    if (v.done) { S.done[key] = 1; S.ok[key] = { v: Verify.VERSION, h: Logic.hash(code) }; save(); renderNav(route()); refreshActs(); }
     draw();
   }
   vb.onclick = verify;
@@ -801,6 +898,34 @@ function bindExercise(it, key, next) {
   paint(); draw();
 }
 
+function glossaryView() {
+  const terms = Object.values(GLOSSARY).sort((a, b) => a[0].localeCompare(b[0], "it"));
+  $("#main").innerHTML = `<p class="crumb">Glossario</p><h1>Glossario</h1>
+   <p class="lead">I termini del corso, con il nome inglese che troverai nella documentazione e nei messaggi del compilatore. Nelle lezioni, la prima volta che un termine compare puoi toccarlo per leggere la definizione.</p>
+   <dl class="glos">${terms.map(([t, d]) => `<dt>${t}</dt><dd>${d}</dd>`).join("")}</dl>`;
+}
+// Sotto ogni frammento della teoria: l'esito di riferimento (verificato con rustc da test.js)
+// e un link al Playground con il programma completo, costruito con la stessa regola dei test.
+function decorate(root) {
+  root.querySelectorAll("pre.snip:not(.deco)").forEach(p => {
+    p.classList.add("deco");
+    const d = p.dataset, src = p.textContent, prog = Verify.snipProgram(src);
+    p.innerHTML = hl(src);
+    let res;
+    if (d.err == "panic") res = `<p class="snipres err"><b>Compila, ma va in panic</b> durante l'esecuzione.</p>`;
+    else if (d.err == "compile") res = `<p class="snipres err"><b>Non compila.</b></p>`;
+    else if (d.err) res = `<p class="snipres err"><b>Non compila: errore ${esc(d.err)}.</b> ${ERRS[d.err] ? esc(ERRS[d.err][0].toUpperCase() + ERRS[d.err].slice(1)) : ""} <a href="https://doc.rust-lang.org/error_codes/${esc(d.err)}.html" target="_blank" rel="noopener">Scheda dell'errore (in inglese)</a></p>`;
+    else if (d.out !== undefined) res = `<details class="snipres"><summary>Output atteso</summary>${term("output di riferimento", d.out)}</details>`;
+    else res = "<span></span>";
+    p.insertAdjacentHTML("afterend", `<div class="snipfoot">${res}<a class="snipplay" href="${play(prog)}" target="_blank" rel="noopener">Prova nel Playground${prog !== src ? `<small>dentro un fn main</small>` : ""}</a></div>`);
+  });
+}
+document.addEventListener("click", e => {
+  const b = e.target.closest(".glt"); if (!b) return;
+  const d = b.nextElementSibling, open = d.hidden;
+  d.hidden = !open; b.setAttribute("aria-expanded", open);
+});
+
 /* ---------- avvio ---------- */
 function render() {
   if (running) { running.abort(); running = null; }
@@ -810,11 +935,11 @@ function render() {
   if (r.kind == "l") lessonView(r.id);
   else if (r.kind == "p") projectView(r.id);
   else if (r.kind == "a") practiceView(r.id);
+  else if (r.kind == "g") glossaryView();
   else ripassoView();
-  const t = r.kind == "l" ? lessonTitle(r.id) : r.kind == "p" ? PROJECTS.find(p => p.id == r.id).title : r.kind == "a" ? PRACTICE.find(p => p.id == r.id).title : "Ripasso";
+  const t = r.kind == "l" ? lessonTitle(r.id) : r.kind == "p" ? PROJECTS.find(p => p.id == r.id).title : r.kind == "a" ? PRACTICE.find(p => p.id == r.id).title : r.kind == "g" ? "Glossario" : "Ripasso";
   document.title = t + " · Rust, scrivendo";
-  // Evidenzia i frammenti di codice scritti nella teoria.
-  document.querySelectorAll(".theory pre.snip").forEach(p => { p.innerHTML = hl(p.textContent); });
+  decorate($("#main"));
   $("#nav").classList.remove("open"); $("#navbtn").setAttribute("aria-expanded", "false");
 }
 addEventListener("hashchange", () => { render(); scrollTo({ top: 0 }); });

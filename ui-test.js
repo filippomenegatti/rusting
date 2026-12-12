@@ -50,6 +50,9 @@ const panel = page => page.locator("#panel").innerText();
   await block("V2-01", async () => {
     const { page, pg } = await fresh(browser, null);
     await open(page, "lezione-ciao");
+    // Senza progressi la lezione si apre sulla prima prova; l'esercizio è l'ultima scheda.
+    check(await page.locator('[data-act="0"][aria-selected="true"]').count() == 1, "prove: la lezione non si apre sulla prima prova");
+    await page.click(`[data-act="${ciao.drills.length}"]`);
     await page.fill("#code", ciao.solution);
     await page.click("#verify"); await pg.wait();
     await page.locator("#code").press("End"); await page.keyboard.type(" // ritocco");
@@ -194,10 +197,78 @@ const panel = page => page.locator("#panel").innerText();
     await page.close();
   });
 
+  // Frammenti della teoria: output atteso, errore spiegato, link al Playground; nessuna richiesta al caricamento.
+  await block("frammenti", async () => {
+    const { page, pg } = await fresh(browser, null);
+    await open(page, "lezione-variabili");
+    const nsnip = await page.locator(".theory pre.snip").count();
+    check(nsnip > 3 && await page.locator(".theory .snipfoot").count() == nsnip, "frammenti: manca il riquadro sotto qualche frammento");
+    const err = page.locator(".theory .snipres.err").first();
+    check(/errore E0384/.test(await err.innerText()) && /immutabile/.test(await err.innerText()), "frammenti: errore atteso senza codice o spiegazione", await err.innerText());
+    check(/error_codes\/E0384\.html$/.test(await err.locator("a").getAttribute("href")), "frammenti: manca il link alla scheda dell'errore");
+    // Output su più righe, visibile solo aprendo il riquadro.
+    const blocco = page.locator(".theory pre.snip", { hasText: "dentro:" }).locator("xpath=following-sibling::div[1]");
+    const term = blocco.locator(".term");
+    check(!(await term.isVisible()), "frammenti: l'output atteso è visibile prima di aprirlo");
+    await blocco.locator("summary").click();
+    check((await term.innerText()).includes("dentro: 10\nfuori: 5\ny: 10"), "frammenti: output su più righe", await term.innerText());
+    // Link al Playground: il frammento senza main viene messo dentro fn main, come in test.js.
+    const href = new (require("url").URL)(await page.locator(".theory .snipplay").first().getAttribute("href"));
+    const prog = href.searchParams.get("code");
+    check(prog.startsWith("fn main() {\n    let x = 5;") && prog.trim().endsWith("}") && href.searchParams.get("edition") == "2024", "frammenti: programma del Playground", prog);
+    // Escaping: un output con virgolette e < resta testo.
+    await open(page, "lezione-errori");
+    await page.locator(".theory details.deep summary").first().click();
+    const deep = page.locator(".theory details.deep").first();
+    await deep.locator("details.snipres summary").click();
+    check((await deep.locator(".term").innerText()).includes('Err("errore: invalid digit found in string")'), "frammenti: output con virgolette", await deep.locator(".term").innerText());
+    await open(page, "lezione-generics");
+    check(pg.count() == 0, "frammenti: richieste al Playground al caricamento della pagina");
+    check(!page.errors.length, "errori JavaScript:", page.errors);
+    await page.close();
+  });
+
+  // Prove a piccoli passi: chiavi proprie, contatore, passaggio alla prova successiva.
+  await block("prove", async () => {
+    const v = LESSONS.find(l => l.id == "variabili"), d = v.drills[0];
+    const { page, pg } = await fresh(browser, null);
+    await open(page, "lezione-variabili");
+    const tot = +(await page.locator("#progtxt").innerText()).match(/di (\d+)/)[1];
+    check(tot == LESSONS.reduce((a, l) => a + 1 + (l.drills || []).length, 0) + 32, "prove: il totale degli esercizi non conta le prove", tot);
+    check((await page.inputValue("#code")) == d.starter && /Una variabile che cambia/.test(await page.locator(".acth").innerText()), "prove: la prima prova non è aperta");
+    await page.fill("#code", d.solution);
+    await page.click("#verify"); await pg.wait(); await pg.ok(d.out); await page.waitForSelector("#panel .win");
+    const st = await stored(page);
+    check(st.done["variabili.mut"] === 1 && st.ok["variabili.mut"]?.v == 2 && !st.done.variabili, "prove: completamento registrato sulla chiave sbagliata", JSON.stringify(st.done));
+    check(/fatto/.test(await page.locator('[data-act="0"]').innerText()), "prove: la scheda non segna la prova fatta");
+    await page.click("#next");
+    check((await page.inputValue("#code")) == v.drills[1].starter && await page.locator('[data-act="1"][aria-selected="true"]').count() == 1, "prove: il pulsante avanti non apre la prova successiva");
+    // Riquadro «Da sapere» nell'esercizio con sintassi anticipata.
+    await page.click(`[data-act="${v.drills.length}"]`);
+    check(/Da sapere/.test(await page.locator(".local").innerText()) && /parse/.test(await page.locator(".local").innerText()), "prove: manca il riquadro Da sapere");
+    // Indice della lezione: scorre alla sezione senza cambiare pagina.
+    await page.locator("#toc button").nth(2).click();
+    check(page.url().endsWith("#lezione-variabili"), "indice: il pulsante ha cambiato l'indirizzo");
+    // Glossario: il termine si apre e si chiude.
+    const g = page.locator(".theory .glt").first();
+    check(!(await page.locator(".theory .gld").first().isVisible()), "glossario: definizione aperta all'inizio");
+    await g.click();
+    check(await page.locator(".theory .gld").first().isVisible() && (await g.getAttribute("aria-expanded")) == "true", "glossario: la definizione non si apre");
+    await open(page, "glossario");
+    check(await page.locator(".glos dt").count() > 20, "glossario: pagina vuota");
+    // Domanda «perché» e panoramica di un progetto.
+    await open(page, "lezione-funzioni");
+    check(await page.locator(".qq", { hasText: "Perché?" }).count() >= 1, "perché: domanda non mostrata");
+    await open(page, "progetto-json");
+    check(await page.locator("details.overview[open]").count() == 1, "panoramica: non aperta al primo passo");
+    check(!page.errors.length, "errori JavaScript:", page.errors);
+    await page.close();
+  });
+
   // Mobile: niente scorrimento orizzontale nelle viste principali.
   await block("mobile", async () => {
     const { page } = await fresh(browser, null, { viewport: { width: 390, height: 844 } });
-    for (const h of ["lezione-ciao", "lezione-prestiti", "progetto-csv", "allenamento-correggi", "ripasso"]) {
+    for (const h of ["lezione-ciao", "lezione-variabili", "lezione-prestiti", "lezione-generics", "lezione-cargo", "progetto-csv", "progetto-json", "allenamento-correggi", "ripasso", "glossario"]) {
       await open(page, h);
       const w = await page.evaluate(() => document.documentElement.scrollWidth);
       check(w <= 390, "mobile:", h, "è largo", w);

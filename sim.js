@@ -25,7 +25,7 @@ const SIMS = (() => {
         { hl: 2, vars: [S("a", "String", "h1", 4, 4, "moved"), S("b", "String", "h1", 4, 4)], heap: [rust()], note: "let b = a copia solo i tre numeri: il testo non viene duplicato. La proprietà passa a b, e da qui a non è più utilizzabile." },
         { hl: 3, vars: [S("a", "String", "h1", 4, 4, "moved"), S("b", "String", "h1", 4, 4)], heap: [rust()], note: "b è l'unica proprietaria del testo e può usarlo." },
         { hl: 4, vars: [S("a", "String", "h1", 4, 4, "moved"), S("b", "String", "h1", 4, 4)], heap: [rust()], err: "error[E0382]: borrow of moved value: `a`", note: "Usare a dopo lo spostamento è un errore di compilazione: Rust lo segnala prima che il programma parta." },
-        { hl: 5, vars: [S("a", "String", "h1", 4, 4, "moved"), S("b", "String", "h1", 4, 4, "dropped")], heap: [rust("freed")], note: "Fine del blocco: b viene eliminata e libera il testo. a non libera nulla perché non possiede più niente: il testo viene liberato una volta sola." },
+        { hl: 5, vars: [S("a", "String", "h1", 4, 4, "moved"), S("b", "String", "h1", 4, 4, "dropped")], heap: [rust("freed")], note: "Fine del blocco: b viene eliminata e libera il testo. a non libera nulla: il testo che aveva è stato spostato in b, e lo libera solo chi lo possiede in quel momento. Così il testo viene liberato una volta sola." },
       ],
     },
     borrow: {

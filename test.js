@@ -3,7 +3,8 @@
 //   node test.js               verifica tutto
 //   node test.js --write-outs  rigenera outs.json (solo se tutti i controlli passano)
 const fs = require("fs"), cp = require("child_process"), os = require("os"), path = require("path");
-const { LESSONS, PROJECTS } = require("./content.js");
+const { LESSONS, PROJECTS, ERRS, GLOSSARY } = require("./content.js");
+const PREREQ = require("./prereq.js");
 const V = require("./verify.js");
 const FIXTURES = require("./fixtures.js");
 
@@ -14,7 +15,7 @@ const PRACTICE = require("./practice.js");
 const WRITE = process.argv.includes("--write-outs");
 const savedOuts = fs.existsSync("outs.json") ? JSON.parse(fs.readFileSync("outs.json", "utf8")) : {};
 const items = [
-  ...LESSONS.map(l => ({ ...l, key: l.id })),
+  ...LESSONS.flatMap(l => [...(l.drills || []).map(d => ({ ...d, key: l.id + "." + d.id, drill: true })), { ...l, key: l.id }]),
   ...PROJECTS.flatMap(p => p.steps.map((s, i) => ({ ...s, key: p.id + "-" + (i + 1) }))),
 ];
 const byKey = Object.fromEntries(items.map(i => [i.key, i]));
@@ -47,6 +48,7 @@ function checkTests(key, it) {
   if (testsRun(it, it.starter).done) fail(key, "il codice iniziale supera già i test");
 }
 for (const it of items) {
+  if (it.drill && (!it.title || !it.task || (it.out === undefined && !it.tests))) fail(it.key, "a una prova servono title, task e out");
   if (it.tests) { checkTests(it.key, it); continue; }
   const sol = run(it.solution);
   if (sol.status !== "ok") { fail(it.key, "la soluzione non compila o va in errore:\n" + (sol.stderr || "")); continue; }
@@ -76,11 +78,11 @@ for (const [id, html] of [...LESSONS.map(l => [l.id, l.theory]), ...PROJECTS.fla
     nsnip++; k++;
     const where = `${id}, frammento ${k} della teoria`;
     const at = Object.fromEntries([...m[1].matchAll(/data-(\w+)="([^"]*)"/g)].map(a => [a[1], unhtml(a[2])]));
-    let src = unhtml(m[2]);
-    if (!/\bfn main\s*\(/.test(src)) src = "fn main() {\n" + src + "\n}";
+    const src = V.snipProgram(unhtml(m[2]));
     const r = run(src);
     if (at.err == "panic") { if (r.status != "runtime_error") fail(where, "doveva andare in panic, ottenuto", r.status, r.stderr || ""); }
     else if (at.err) {
+      if (at.err != "compile" && !ERRS[at.err]) fail(where, "manca la spiegazione dell'errore", at.err, "in ERRS");
       if (r.status != "compile_error") fail(where, "doveva non compilare, ottenuto", r.status);
       else if (at.err != "compile" && !r.stderr.includes("error[" + at.err + "]")) fail(where, "atteso l'errore", at.err, "ottenuto:\n" + r.stderr.split("\n").filter(l => /^error/.test(l)).join("\n"));
     } else if (r.status != "ok") fail(where, "non compila o va in errore:\n" + (r.stderr || ""));
@@ -101,7 +103,35 @@ for (const [lid, qs] of Object.entries(QUIZ)) {
       const got = V.norm(r.stdout);
       if (V.norm(q.options[q.answer]) !== got) fail(id, "la risposta giusta non coincide con l'output reale:", JSON.stringify(got));
       q.options.forEach((o, j) => { if (j != q.answer && V.norm(o) === got) fail(id, "anche l'opzione", j + 1, "coincide con l'output"); });
+    } else if (q.kind == "perche") {
+      if (r.status != "compile_error") fail(id, "il codice di una domanda «perché» deve non compilare, ottenuto", r.status);
+      else if (q.err && !r.stderr.includes("error[" + q.err + "]")) fail(id, "atteso l'errore", q.err);
+      if (!Array.isArray(q.options) || !(q.answer >= 0 && q.answer < q.options.length)) fail(id, "opzioni o risposta non valide");
     } else fail(id, "tipo di domanda sconosciuto:", q.kind);
+  });
+}
+
+// Prerequisiti (vedi prereq.js): una lezione non usa sintassi spiegata più avanti, se non
+// dichiarata in preview (teoria ed esempio) o in local (esercizi, con la spiegazione).
+{
+  const order = Object.fromEntries(LESSONS.map((l, i) => [l.id, i]));
+  for (const p of PREREQ) if (!(p.at in order)) fail("prereq:", p.id, "rimanda a una lezione inesistente:", p.at);
+  const used = src => { const v = V.lex(src); return PREREQ.filter(p => p.rx.test(p.lit ? v.lit : v.code)).map(p => p.id); };
+  const at = Object.fromEntries(PREREQ.map(p => [p.id, p.at]));
+  const known = id => at[id] !== undefined;
+  LESSONS.forEach((l, i) => {
+    if (!Array.isArray(l.goals) || !l.goals.length || !Array.isArray(l.recap) || !l.recap.length || !Array.isArray(l.needs)) fail(l.id, "a una lezione servono goals, needs e recap");
+    for (const n of l.needs || []) if (!(order[n] < i)) fail(l.id, "needs rimanda a una lezione che non viene prima:", n);
+    const late = (srcs, allowed) => [...new Set(srcs.flatMap(src => used(src).filter(id => order[at[id]] > i && !allowed.includes(id))))];
+    const snips = [...l.theory.replace(/<details class="deep">[\s\S]*?<\/details>/g, "").matchAll(/<pre class="code snip"[^>]*>([\s\S]*?)<\/pre>/g)].map(m => unhtml(m[1]));
+    for (const k of [...(l.preview || []), ...Object.keys(l.local || {})]) if (!known(k)) fail(l.id, "preview o local con un id sconosciuto:", k);
+    const t = late([l.example, ...snips], l.preview || []);
+    if (t.length) fail(l.id, "teoria o esempio usano sintassi spiegata più avanti, senza preview:", t.join(", "));
+    for (const it of [...(l.drills || []).map(d => ({ ...d, key: l.id + "." + d.id })), { ...l, key: l.id }]) {
+      for (const k of Object.keys(it.local || {})) if (!known(k)) fail(it.key, "local con un id sconosciuto:", k);
+      const e = late([it.starter, it.solution], Object.keys(it.local || {}));
+      if (e.length) fail(it.key, "l'esercizio usa sintassi spiegata più avanti, senza local:", e.join(", "));
+    }
   });
 }
 

@@ -58,19 +58,19 @@ const GLOSSARY = {
   istruzione: ["istruzione (statement)", "Un pezzo di codice che esegue un'azione e non produce un valore utilizzabile, come <code>let x = 5;</code> o un'espressione seguita da <code>;</code>."],
   shadowing: ["shadowing", "Dichiarare con <code>let</code> una nuova variabile con lo stesso nome di una esistente, che resta nascosta fino alla fine dello scope della nuova."],
   panic: ["panic", "L'arresto del programma (o del thread) per un errore che il codice non gestisce, come un indice fuori dai limiti o un <code>unwrap</code> su <code>None</code>."],
-  stack: ["stack (pila)", "Modello della memoria per i dati di dimensione nota: ogni chiamata di funzione ha il suo spazio, liberato quando la funzione finisce."],
-  heap: ["heap", "Modello della memoria per i dati di dimensione variabile, allocati durante l'esecuzione e raggiunti tramite un puntatore."],
-  ownership: ["proprietà (ownership)", "La regola per cui ogni valore ha una variabile proprietaria; quando il proprietario esce dallo scope, il valore viene distrutto (drop)."],
+  stack: ["stack (pila)", "Area di memoria gestita tipicamente a pila per le chiamate di funzione. Il compilatore può anche conservare i valori nei registri o eliminarli tramite ottimizzazioni."],
+  heap: ["heap", "Memoria allocata dinamicamente durante l’esecuzione, raggiungibile indirettamente. Può contenere dati sia di dimensione fissa sia variabile."],
+  ownership: ["proprietà (ownership)", "Le regole che determinano chi possiede un valore, quando la proprietà viene trasferita e quando le risorse vengono distrutte. Il proprietario può essere anche un campo o un elemento di una collezione."],
   move: ["spostamento (move)", "Il passaggio della proprietà di un valore a un'altra variabile o funzione. La variabile di partenza non può più usarlo, finché non le assegni un valore nuovo."],
-  copy: ["Copy", "Un trait dei tipi piccoli e semplici (interi, bool, char…): assegnarli copia il valore invece di spostarlo."],
+  copy: ["Copy", "Un trait che autorizza la copia implicita del valore invece del move. Interi, bool, char e riferimenti condivisi lo implementano; la dimensione non è il criterio decisivo."],
   clone: ["Clone", "Un trait che permette di creare un duplicato esplicito di un valore con <code>.clone()</code>, anche se richiede di copiare dati sullo heap."],
   drop: ["drop", "La distruzione di un valore quando il suo proprietario esce dallo scope: Rust libera le risorse (per esempio la memoria sullo heap) in quel punto."],
   riferimento: ["riferimento (reference)", "Un valore che punta a un altro valore senza possederlo: <code>&amp;x</code> (condiviso, sola lettura) o <code>&amp;mut x</code> (esclusivo, permette di modificare)."],
-  borrow: ["prestito (borrow)", "Creare un riferimento a un valore. Il prestito dura fino all'ultimo uso del riferimento."],
+  borrow: ["prestito (borrow)", "Creare un riferimento a un valore. Il compilatore determina per quanto tempo il prestito deve restare valido; spesso termina dopo l’ultimo uso del riferimento."],
   deref: ["dereferenziazione (dereference)", "Passare da un riferimento al valore a cui punta, con <code>*</code>: se <code>r</code> è <code>&amp;mut i32</code>, <code>*r += 1</code> modifica l'intero."],
   slice: ["slice (fetta)", "Una vista su una sequenza contigua di elementi che appartiene a qualcun altro: <code>&amp;[i32]</code> per una parte di array o Vec, <code>&amp;str</code> per una parte di testo UTF-8."],
   lifetime: ["lifetime (durata)", "La porzione di programma in cui un riferimento deve restare valido. Le annotazioni come <code>'a</code> descrivono relazioni tra riferimenti, non allungano la vita dei dati."],
-  trait: ["trait", "Un insieme di metodi che un tipo può implementare, cioè una capacità condivisa: <code>Display</code>, <code>Clone</code>, <code>Iterator</code>…"],
+  trait: ["trait", "Un contratto che un tipo può implementare; può definire metodi, tipi e costanti associati, oppure fungere da marcatore. Esempi: <code>Display</code>, <code>Clone</code>, <code>Iterator</code>…"],
   bound: ["vincolo (trait bound)", "La condizione che un tipo generico deve rispettare, come <code>T: PartialOrd</code>: permette di usare su <code>T</code> le operazioni di quel trait."],
   generics: ["generics", "Funzioni e tipi scritti una volta per molti tipi, con un parametro di tipo come <code>&lt;T&gt;</code>."],
   pattern: ["pattern", "La forma con cui confronti e scomponi un valore, in <code>match</code>, <code>if let</code>, <code>let</code> e nei parametri: <code>Some(x)</code>, <code>(a, b)</code>, <code>&amp;x</code>."],
@@ -86,10 +86,10 @@ const LESSONS = [
 id: "ciao", title: "Ciao, mondo", short: "main, println! e commenti",
 goals: ["scrivere ed eseguire un programma Rust minimo", "stampare testo e valori con <code>println!</code> e i segnaposto <code>{}</code>", "riconoscere un errore di compilazione e leggerne il messaggio"],
 needs: [],
-recap: ["Un programma eseguibile comincia da <code>fn main()</code>.", "<code>println!</code> è una macro: il compilatore controlla che segnaposto e argomenti tornino.", "<code>{}</code> prende il prossimo argomento; <code>{nome}</code> stampa una variabile; <code>{{</code> stampa una graffa.", "Il programma viene controllato tutto prima di partire: se c'è un errore, non parte."],
+recap: ["Un programma eseguibile comincia da <code>fn main()</code>.", "<code>println!</code> è una macro: il compilatore controlla che segnaposto e argomenti tornino.", "<code>{}</code> prende il prossimo argomento; <code>{nome}</code> stampa una variabile; <code>{{</code> stampa una graffa.", "Gli errori di compilazione impediscono di ottenere un nuovo eseguibile; gli errori logici e molti errori di esecuzione restano possibili."],
 theory: `<h3>Il programma più piccolo</h3>
 <p>Un programma Rust eseguibile comincia dalla funzione <code>main</code>: quando lanci il programma, dopo una breve preparazione fatta dalla libreria standard, viene chiamata <code>main</code>, e il programma finisce quando <code>main</code> finisce. È il punto d'ingresso del <em>tuo</em> codice. Una libreria, cioè codice pensato per essere usato da altri programmi, non ha <code>main</code>.</p>
-<p><code>fn</code> dichiara una funzione, le parentesi tonde contengono i parametri (qui nessuno) e le graffe racchiudono il corpo. Dentro il corpo, ogni istruzione di questa lezione (un <code>let</code>, una chiamata a <code>println!</code>) termina con <code>;</code>. Non tutto però vuole il punto e virgola: dopo la graffa che chiude un blocco non si mette, e nella lezione <a href="#lezione-funzioni">Funzioni</a> vedrai che togliere il <code>;</code> all'ultima riga di un blocco ha un significato preciso.</p>
+<p><code>fn</code> dichiara una funzione, le parentesi tonde contengono i parametri (qui nessuno) e le graffe racchiudono il corpo. Dentro il corpo, ogni istruzione di questa lezione (un <code>let</code>, una chiamata a <code>println!</code>) termina con <code>;</code>. Non tutte le istruzioni richiedono il punto e virgola: un blocco usato come istruzione autonoma spesso non lo richiede, mentre <code>let x = { 5 };</code> lo richiede per terminare il <code>let</code>, e nella lezione <a href="#lezione-funzioni">Funzioni</a> vedrai che togliere il <code>;</code> all'ultima riga di un blocco ha un significato preciso.</p>
 <p>Per convenzione si indenta con quattro spazi. Sul tuo computer il comando <code>cargo fmt</code> sistema la formattazione da solo: lo vedrai nella lezione <a href="#lezione-cargo">Cargo e test</a>.</p>
 <h3>Compilare prima di eseguire</h3>
 <p>Rust è un linguaggio <strong>compilato</strong>: il compilatore <code>rustc</code> legge tutto il programma, lo controlla e lo traduce in un eseguibile. Solo dopo il programma gira. Molti errori che in altri linguaggi scopri durante l'esecuzione, magari dopo ore, qui li scopri prima ancora di partire, con un messaggio che indica la riga e spesso la correzione.</p>
@@ -169,6 +169,13 @@ theory: `<h3>let: dare un nome a un valore</h3>
 ${snipErr("E0384", R`let x = 5;
 x = 6; // error[E0384]: cannot assign twice to immutable variable`)}
 <p>Può sembrare una scomodità, ma è una garanzia: quando leggi <code>let totale = …</code> sai che <code>totale</code> varrà quello fino alla fine del blocco, senza dover cercare se qualche riga più sotto lo cambia. La maggior parte delle variabili, in un programma, non ha bisogno di cambiare.</p>
+<h3>Dichiarazione, inizializzazione e assegnazione</h3>
+<p>Dichiarare significa introdurre un binding; inizializzare significa fornirgli il primo valore; assegnare significa scrivere un valore in una posizione già dichiarata. <code>let x = 5;</code> dichiara e inizializza insieme. Puoi anche separare le due operazioni: il compilatore verifica che il valore sia inizializzato prima di essere letto.</p>
+${snip(R`let x: i32;
+x = 5; // prima inizializzazione: non serve mut
+println!("{x}");`, R`5`)}
+<p>Una seconda assegnazione a <code>x</code> richiederebbe <code>mut</code>. Scrivere <code>y = 5;</code> senza avere prima dichiarato <code>y</code> è invece un errore di risoluzione del nome, non un errore di sintassi: la forma dell’assegnazione è valida, ma il nome non esiste.</p>
+${snipErr("E0425", R`y = 5;`)}
 <h3>Il tipo: di solito lo deduce Rust</h3>
 <p>Ogni variabile ha un ${gl("tipo")}: <code>5</code> è un intero, <code>"Ada"</code> è un testo. Di solito non lo scrivi, perché il compilatore lo deduce dal valore. Quando serve, lo indichi dopo il nome con i due punti: <code>let punti: i32 = 10;</code> dice che <code>punti</code> è un <code>i32</code>, un intero con segno. I tipi sono l'argomento della prossima lezione; qui basta sapere leggere questa forma.</p>
 <h3>mut: una variabile che cambia</h3>
@@ -182,13 +189,13 @@ punti = "tanti"; // error[E0308]: mismatched types: punti è un intero`)}
 <p>Se scrivi <code>mut</code> ma non modifichi mai la variabile, il compilatore ti avvisa con un warning: <code>mut</code> è un'informazione per chi legge, e deve essere vera.</p>
 <h3>Shadowing: un nuovo let con lo stesso nome</h3>
 <p>Puoi scrivere di nuovo <code>let</code> con un nome già usato. Non stai modificando la vecchia variabile: ne crei una <strong>nuova</strong>, che da quel punto nasconde la precedente (in inglese ${gl("shadowing")}, mettere in ombra). La nuova variabile può avere un tipo diverso, ed è di nuovo immutabile.</p>
-<p>Nell'esempio qui sotto compare <code>testo.len()</code>: è un ${gl("metodo")}, una funzione legata a un valore che si chiama con il punto. <code>len()</code> restituisce la lunghezza del testo, un numero.</p>
+<p>Nell'esempio qui sotto compare <code>testo.len()</code>: è un ${gl("metodo")}, una funzione legata a un valore che si chiama con il punto. <code>len()</code> restituisce la lunghezza in byte, non necessariamente il numero di lettere. Per il testo ASCII di questo esempio le due quantità coincidono.</p>
 ${walk(R`let testo = "ferris";
 let testo = testo.len();
 let testo = testo * 10;
 println!("{testo}");`, R`60`, [
  [`let testo = "ferris";`, "Prima variabile: un testo."],
- [`let testo = testo.len();`, "A destra dell'<code>=</code> c'è ancora la <code>testo</code> di prima, il testo: la sua lunghezza è 6. A sinistra nasce una seconda variabile <code>testo</code>, un numero, che da qui in poi nasconde la prima."],
+ [`let testo = testo.len();`, "A destra dell'<code>=</code> c'è ancora il binding <code>testo</code> precedente, il testo: la sua lunghezza è 6. A sinistra nasce una seconda variabile <code>testo</code>, un numero, che da qui in poi nasconde la prima."],
  [`let testo = testo * 10;`, "Terza variabile, ancora un numero: 6 per 10. Nessuna delle tre è stata modificata: ognuna è immutabile, e il nome passa alla più recente."],
 ])}
 <p>È l'uso tipico dello shadowing: trasformare un valore passo per passo tenendo lo stesso nome, invece di inventare <code>testo_lunghezza</code>, <code>testo_per_dieci</code> e così via. Ogni passaggio è una variabile immutabile, quindi nessuno può cambiarla per sbaglio dopo.</p>
@@ -236,8 +243,8 @@ println!("somma: {somma}");`, R`totale: 0
 somma: 6`)}
 <p>Il compilatore qui ti aiuta: segnala con un warning che il <code>totale</code> interno non viene mai usato. Leggere i warning, non solo gli errori, è una buona abitudine.</p>
 <h3>Costanti</h3>
-<p><code>const MAX_PUNTI: u32 = 100;</code> definisce una costante. A differenza di <code>let</code>: il tipo va sempre scritto, il valore deve essere calcolabile durante la compilazione (non può venire, per esempio, da un input), non può mai essere <code>mut</code>, e può stare anche fuori da ogni funzione, visibile a tutto il file. Per convenzione si scrive in MAIUSCOLO con i trattini bassi.</p>
-<p class="py"><b>Se vieni da Python</b>In Python ogni assegnazione può cambiare valore e tipo di un nome, e le costanti sono solo una convenzione di stile. In Rust lo shadowing somiglia a riassegnare un nome in Python; <code>mut</code> serve quando vuoi davvero aggiornare lo stesso valore; <code>const</code> è controllato dal compilatore. Attenzione ai blocchi: in Python un <code>if</code> o un <code>for</code> non crea un nuovo scope, in Rust ogni coppia di graffe sì.</p>`,
+<p><code>const MAX_PUNTI: u32 = 100;</code> definisce una costante. A differenza di <code>let</code>: il tipo va sempre scritto, il valore deve essere calcolabile durante la compilazione (non può venire, per esempio, da un input), non può mai essere <code>mut</code>, e può stare anche fuori da ogni funzione, con visibilità determinata dal modulo in cui è dichiarata. Per convenzione si scrive in MAIUSCOLO con i trattini bassi.</p>
+<p class="py"><b>Se vieni da Python</b>In Python ogni assegnazione può cambiare valore e tipo di un nome, e le costanti sono solo una convenzione di stile. In Rust lo shadowing somiglia a riassegnare un nome in Python; <code>mut</code> serve quando vuoi davvero aggiornare lo stesso valore; <code>const</code> è controllato dal compilatore. Attenzione ai blocchi: in Python un <code>if</code> o un <code>for</code> non crea un nuovo scope, in Rust un’espressione a blocco introduce un ambito; non tutte le graffe della sintassi rappresentano un blocco (per esempio quelle di una struct).</p>`,
 example: `fn main() {
     let x = 5;
     // x = 6; // errore: x non è mutabile
@@ -340,6 +347,9 @@ let b = 2.5;          // f64, il default per i decimali
 let c: u8 = 200;      // tipo scritto: annotazione
 let d = 1_000_000u32; // suffisso del tipo, e trattini bassi per leggere meglio
 println!("{a} {b} {c} {d}");`, R`5 2.5 200 1000000`)}
+<h3>Bit, byte e rappresentazione binaria</h3>
+<p>Un bit può valere 0 o 1; un byte contiene 8 bit. Nel sistema binario ogni posizione, da destra verso sinistra, vale una potenza di due: 1, 2, 4, 8, 16, 32, 64, 128. Otto bit permettono 2<sup>8</sup> = 256 combinazioni: per un intero senza segno si va da 0 a 255. Un intero con segno usa la rappresentazione in complemento a due: per esempio <code>i8</code> va da −128 a 127.</p>
+<p>Un tipo numerico descrive sia la dimensione sia il modo in cui interpretare i bit. Lo stesso schema binario <code>11111111</code> rappresenta 255 come <code>u8</code> e −1 come <code>i8</code>.</p>
 <h3>Interi: dimensione e segno</h3>
 <p>Gli interi hanno una dimensione fissa in bit e possono avere segno (<code>i</code>, come <em>integer</em>) o no (<code>u</code>, come <em>unsigned</em>). Più bit vuol dire valori più grandi, e più memoria.</p>
 <table><tr><th>Tipo</th><th>Valori</th><th>Quando usarlo</th></tr>
@@ -347,7 +357,7 @@ println!("{a} {b} {c} {d}");`, R`5 2.5 200 1000000`)}
 <tr><td><code>i32</code></td><td>circa ±2,1 miliardi</td><td>il default per i numeri interi</td></tr>
 <tr><td><code>i64</code></td><td>circa ±9,2 miliardi di miliardi</td><td>valori grandi con segno, importi in centesimi</td></tr>
 <tr><td><code>u64</code></td><td>da 0 a circa 18,4 miliardi di miliardi</td><td>contatori grandi che non vanno sotto zero</td></tr>
-<tr><td><code>usize</code></td><td>da 0 in su, con tanti bit quanti ne ha un indirizzo di memoria sulla macchina per cui compili (64 sui computer di oggi)</td><td>indici e lunghezze: <code>len()</code> restituisce un <code>usize</code></td></tr></table>
+<tr><td><code>usize</code></td><td>da 0 in su, con tanti bit quanti ne ha un indirizzo di memoria sulla macchina per cui compili (di solito 64 o 32, a seconda del target)</td><td>indici e lunghezze: <code>len()</code> restituisce un <code>usize</code></td></tr></table>
 <p>Cosa succede se un calcolo supera il massimo, cioè va in <em>overflow</em>? Nella modalità debug, quella del Playground e di <code>cargo run</code>, il programma si ferma con un ${gl("panic")} invece di produrre in silenzio un numero sbagliato. Nella modalità release (<code>cargo build --release</code>), con le impostazioni predefinite, il controllo è spento e il valore riparte da capo. Quindi non contare su nessuno dei due comportamenti: se un superamento è possibile, scegli tu cosa fare con i metodi espliciti (vedi l'approfondimento).</p>
 <p>Nel frammento il valore arriva da <code>parse()</code> perché il compilatore, se vede <code>255 + 1</code> scritto direttamente su un <code>u8</code>, rifiuta il programma già in compilazione.</p>
 ${snipErr("panic", R`let x: u8 = "255".parse().unwrap();
@@ -363,7 +373,7 @@ Some(255)
 255
 4`)}`)}
 <h3>Decimali e divisioni</h3>
-<p>I decimali sono <code>f64</code> (il default) e <code>f32</code>. Sono approssimati in binario, come in quasi tutti i linguaggi: <code>0.1 + 0.2</code> non vale esattamente <code>0.3</code>. Per i soldi si usano gli interi in centesimi, come vedrai nei progetti.</p>
+<p>I decimali sono <code>f64</code> (il default) e <code>f32</code>. Sono approssimati in binario, come in quasi tutti i linguaggi: <code>0.1 + 0.2</code> non vale esattamente <code>0.3</code>. Per importi monetari esatti, gli interi in unità minime (per esempio centesimi di euro) o tipi decimali sono generalmente preferibili. Il progetto dello scontrino usa f64 per semplicità didattica, non come modello contabile.</p>
 <p>La divisione tra interi tronca verso lo zero, e <code>%</code> dà il resto. Tra decimali la divisione è quella che ti aspetti. Prevedi le cinque righe:</p>
 ${snip(R`println!("{}", 7 / 2);      // divisione intera
 println!("{}", 7 % 2);      // resto
@@ -374,14 +384,28 @@ println!("{}", 0.1 + 0.2);`, R`3
 -3
 3.5
 0.30000000000000004`)}
-<h3>Nessuna conversione automatica</h3>
-<p>Rust non mescola mai tipi numerici diversi da solo: <code>1 + 2.0</code> non compila, e nemmeno un <code>i32</code> più un <code>i64</code>. La conversione la scrivi tu con <code>as</code>. Attenzione a cosa fa <code>as</code> quando il valore non ci sta: da decimale a intero tronca la parte decimale e si ferma ai limiti, tra interi tiene solo i bit che ci stanno, cioè riparte da capo.</p>
+<h3>Conversioni numeriche esplicite</h3>
+<p>Rust non mescola mai tipi numerici diversi da solo: <code>1 + 2.0</code> non compila, e nemmeno un <code>i32</code> più un <code>i64</code>. La conversione la scrivi tu con <code>as</code>. Attenzione a cosa fa <code>as</code> quando il valore non ci sta: da decimale a intero tronca la parte decimale e si ferma ai limiti, quando restringe un intero a un tipo con meno bit, conserva quelli meno significativi. Se invece allarga il tipo, non applica questo troncamento.</p>
 ${snipErr("E0277", R`let x = 1 + 2.0; // error[E0277]: cannot add a float to an integer`)}
 ${snip(R`let n = 7;
 let media = n as f64 / 2.0;     // 3.5
 let troncato = 3.99_f64 as i32; // 3: tronca
 let grande = 300_i32;
 println!("{media} {troncato} {}", grande as u8); // 300 - 256`, R`3.5 3 44`)}
+<h3>Perché 300 diventa 44?</h3>
+<p><code>300_i32</code> è rappresentato su 32 bit. Convertendolo in <code>u8</code>, Rust conserva solo gli ultimi 8 bit:</p>
+<pre>00000000 00000000 00000001 00101100  (300)
+                           00101100  (44)</pre>
+<p>I bit rimasti valgono 32 + 8 + 4 = 44. In generale una conversione verso <code>u8</code> di un intero produce il resto non negativo modulo 256: 256 diventa 0, 257 diventa 1, −1 diventa 255. Questo comportamento è definito anche in debug: non è lo stesso caso dell’overflow aritmetico. Il cast produce un nuovo valore e non modifica il binding originale.</p>
+${snip(R`let grande = 300_i32;
+println!("{:032b}", grande);
+println!("{:08b}", grande as u8);
+println!("{}", grande);
+println!("{}", -1_i32 as u8);`, R`00000000000000000000000100101100
+00101100
+300
+255`)}
+<p>Con <code>:032b</code> chiediamo la rappresentazione binaria su almeno 32 cifre, riempita con zeri; <code>:08b</code> fa lo stesso su 8 cifre. Per una conversione controllata usa <code>u8::try_from</code>: quando il valore non è rappresentabile restituisce un errore, anziché scartare informazioni.</p>
 ${deep("conversioni che possono fallire", `<p>Quando una conversione può non riuscire e vuoi saperlo, invece di <code>as</code> si usa <code>try_from</code>, che restituisce un risultato da controllare (un <code>Result</code>, che vedrai in <a href="#lezione-errori">Gestione degli errori</a>). <code>is_ok()</code> dice se è riuscita.</p>
 ${snip(R`let grande = 300_i32;
 println!("{}", u8::try_from(grande).is_ok()); // false: non ci sta
@@ -390,7 +414,7 @@ true`)}`)}
 <h3>bool e char</h3>
 <p><code>bool</code> vale <code>true</code> o <code>false</code>. <code>char</code> è un valore scalare Unicode tra apici singoli: <code>'a'</code>, <code>'è'</code>, perfino <code>'🦀'</code>. Occupa sempre 4 byte. Un <code>char</code> non è sempre un carattere come lo percepisce chi legge: certe emoji e certe lettere con accento si scrivono con più valori Unicode, quindi con più <code>char</code>. Non confonderlo con il testo tra virgolette doppie, <code>"a"</code>, che è una stringa.</p>
 <h3>Tuple e array</h3>
-<p>Una <strong>tupla</strong> raggruppa un numero fisso di valori, anche di tipi diversi: <code>(i32, f64, char)</code>. Si legge per posizione, <code>t.0</code>, oppure si scompone con <code>let (a, b, c) = t;</code>. La tupla vuota <code>()</code> si chiama <em>unit</em> e significa «nessun valore»: è ciò che restituisce una funzione che non restituisce niente.</p>
+<p>Una <strong>tupla</strong> raggruppa un numero fisso di valori, anche di tipi diversi: <code>(i32, f64, char)</code>. Si legge per posizione, <code>t.0</code>, oppure si scompone con <code>let (a, b, c) = t;</code>. La tupla vuota <code>()</code> si chiama <em>unit</em> e è un tipo con un unico valore, <code>()</code>: rappresenta l’assenza di un risultato significativo.</p>
 <p>Un <strong>array</strong> contiene un numero fisso di valori dello stesso tipo, e la lunghezza fa parte del tipo: <code>[i32; 4]</code> è diverso da <code>[i32; 5]</code>. <code>[0; 5]</code> crea cinque zeri. Gli indici partono da 0, quindi l'ultimo elemento di un array di 4 è <code>voti[3]</code>. Un indice fuori dai limiti ferma il programma con un panic invece di leggere memoria a caso.</p>
 ${snip(R`let voti = [7, 8, 6, 9];
 let (nome, classe) = ("Luca", 2);
@@ -400,7 +424,7 @@ Luca è in classe 2`)}
 ${snipErr("panic", R`let voti = [7, 8, 6, 9];
 let i: usize = "4".parse().unwrap();
 println!("{}", voti[i]); // panic: index out of bounds: the len is 4 but the index is 4`)}
-<p class="py"><b>Se vieni da Python</b>In Python un <code>int</code> non ha limiti e <code>7 / 2</code> fa <code>3.5</code>. In Rust ogni intero ha una dimensione, <code>7 / 2</code> fa <code>3</code>, un indice negativo come <code>voti[-1]</code> non esiste, e una lista che cresce non è un array ma un <code>Vec</code>, che vedrai più avanti.</p>`,
+<p class="py"><b>Se vieni da Python</b>In Python un <code>int</code> ha precisione arbitraria, limitata dalle risorse disponibili e <code>7 / 2</code> fa <code>3.5</code>. In Rust ogni intero ha una dimensione, <code>7 / 2</code> fa <code>3</code>, un indice negativo come <code>voti[-1]</code> non esiste, e una lista che cresce non è un array ma un <code>Vec</code>, che vedrai più avanti.</p>`,
 example: `fn main() {
     let eta: u8 = 30;
     let prezzo: f64 = 9.99;
@@ -495,7 +519,7 @@ println!("{area}");`, R`12`, [
  ["};", "Il <code>;</code> qui chiude l'istruzione <code>let area = …</code>, non il blocco."],
 ])}
 <h3>Il valore restituito, e il punto e virgola</h3>
-<p>Il corpo di una funzione è un blocco: la sua ultima espressione, <strong>senza</strong> punto e virgola, è il valore restituito. Con il <code>;</code> diventa un'istruzione, il blocco non vale più niente, e il compilatore protesta perché avevi promesso un risultato. È l'errore più comune all'inizio, e il messaggio suggerisce proprio di togliere il punto e virgola.</p>
+<p>Il corpo di una funzione è un blocco: se l’esecuzione raggiunge la sua espressione finale senza punto e virgola, il suo valore è restituito. Con il <code>;</code> il risultato dell’espressione viene scartato e, in questo esempio, il blocco produce il valore unit <code>()</code>, e il compilatore protesta perché avevi promesso un risultato. È l'errore più comune all'inizio, e il messaggio suggerisce proprio di togliere il punto e virgola.</p>
 ${snipErr("E0308", R`fn doppio(n: i32) -> i32 {
     n * 2; // il ; scarta il valore: la funzione restituirebbe ()
 }
@@ -599,14 +623,14 @@ needs: ["variabili", "funzioni"],
 preview: ["adattatori"],
 recap: ["La condizione di un <code>if</code> è sempre un <code>bool</code>: niente «vero» implicito per numeri o liste.", "<code>if</code> è un'espressione: i rami devono avere lo stesso tipo, e per usarne il valore serve l'<code>else</code>.", "<code>loop</code> finché c'è <code>break</code> (che può restituire un valore); <code>while</code> finché la condizione è vera; <code>for</code> per scorrere.", "<code>0..5</code> esclude il 5, <code>0..=5</code> lo include; <code>5..1</code> è vuoto.", "Le etichette <code>'nome:</code> permettono di uscire da un ciclo esterno."],
 theory: `<h3>if vuole un bool</h3>
-<p><code>if</code> non vuole parentesi attorno alla condizione, ma vuole sempre le graffe attorno al corpo, anche per una sola riga. La condizione deve essere un <code>bool</code>: Rust non considera «vero» un numero diverso da zero o una lista non vuota.</p>
+<p><code>if</code> non richiede parentesi attorno alla condizione, ma vuole sempre le graffe attorno al corpo, anche per una sola riga. La condizione deve essere un <code>bool</code>: Rust non considera «vero» un numero diverso da zero o una lista non vuota.</p>
 ${snipErr("E0308", R`let n = 3;
 if n {               // error[E0308]: expected bool, found integer
     println!("non zero");
 }`)}
 <p>Si scrive la condizione per esteso: <code>if n != 0</code>, <code>if !lista.is_empty()</code>. Gli operatori sono quelli consueti: <code>==</code>, <code>!=</code>, <code>&lt;</code>, <code>&lt;=</code>, e per combinare <code>&amp;&amp;</code> (e), <code>||</code> (o), <code>!</code> (non). <code>&amp;&amp;</code> e <code>||</code> valutano la seconda parte solo se serve.</p>
 <h3>if è un'espressione</h3>
-<p>Come un blocco, un <code>if</code> produce un valore: quello del ramo eseguito. Puoi assegnarlo direttamente, al posto dell'operatore ternario di altri linguaggi. Due regole ne discendono: i rami devono produrre lo <strong>stesso tipo</strong>, e se usi il valore serve l'<code>else</code>, altrimenti nel caso falso non ci sarebbe niente da assegnare.</p>
+<p>Come un blocco, un <code>if</code> produce un valore: quello del ramo eseguito. Puoi assegnarlo direttamente, al posto dell'operatore ternario di altri linguaggi. Due regole ne discendono: i rami devono produrre lo <strong>stesso tipo</strong>, e senza <code>else</code>, il ramo falso produce <code>()</code>; quindi per ottenere un numero o un altro valore non-unit serve un ramo alternativo compatibile.</p>
 ${snip(R`let temperatura = 28;
 let consiglio = if temperatura > 25 {
     "maglietta"
@@ -768,13 +792,13 @@ recap: ["Un valore occupa byte in memoria; una variabile esiste fino alla fine d
 theory: `<h3>Perché parlare di memoria</h3>
 <p>In Python o in Java la memoria la gestisce un garbage collector: crei oggetti, e ogni tanto un componente del runtime libera quelli che nessuno usa più. In C la gestisci a mano, e sbagliare vuol dire crash o falle di sicurezza. Rust fa una terza cosa: stabilisce durante la compilazione in quale punto del programma ogni dato va liberato, e lo libera quando l'esecuzione arriva lì. Per capire come, serve un'idea di dove stanno i dati.</p>
 <h3>Valori, byte e indirizzi</h3>
-<p>La memoria è una lunga fila di byte, e ogni byte ha un numero, il suo <strong>indirizzo</strong>. Un valore occupa un certo numero di byte consecutivi: un <code>i32</code> ne occupa 4, un <code>bool</code> 1, un <code>char</code> 4, una tupla <code>(i32, i32)</code> 8. Una variabile è un nome per il posto in cui sta un valore.</p>
+<p>La memoria è una lunga fila di byte, e ogni byte ha un numero, il suo <strong>indirizzo</strong>. Un valore occupa un certo numero di byte consecutivi: un <code>i32</code> ne occupa 4, un <code>bool</code> 1, un <code>char</code> 4, una tupla <code>(i32, i32)</code> 8. Un binding dà un nome a un valore o a una posizione utilizzabile dal codice. Non implica necessariamente un indirizzo fisico distinto: il compilatore può usare registri o eliminare del tutto la memorizzazione.</p>
 <p>Una variabile ha anche una <strong>durata</strong>: esiste dal suo <code>let</code> fino alla graffa che chiude il blocco, il suo ${gl("scope")}, come hai visto con lo shadowing. Dopo quella graffa il nome non esiste più, e lo spazio che usava può servire ad altro.</p>
 <h3>Lo stack</h3>
 <p>Lo ${gl("stack")} è il modello per le variabili locali: una pila ordinata. Quando una funzione viene chiamata, le si riserva in cima alla pila uno spazio, il suo <em>frame</em>, con le sue variabili; quando finisce, il frame viene tolto tutto insieme. Per funzionare così, ogni valore sullo stack deve avere una dimensione nota già durante la compilazione.</p>
 <h3>Lo heap</h3>
-<p>Lo ${gl("heap")} serve per i dati la cui dimensione si conosce solo durante l'esecuzione o che possono crescere, come un testo letto da un file. Il programma chiede al sistema un'area di memoria (alloca), ci scrive i dati, e prima o poi deve restituirla. Sullo stack resta solo un <strong>puntatore</strong>, cioè l'indirizzo di quell'area.</p>
-<p>Il primo tipo di questo genere che incontri è <code>String</code>: un testo che possiede i suoi byte e può crescere. Si crea con <code>String::from("ciao")</code> o <code>String::new()</code> (vuota), e si allunga con <code>push_str</code> (aggiunge un testo) e <code>push</code> (aggiunge un <code>char</code>). Una <code>String</code> è fatta di due parti: sullo stack tre numeri di dimensione fissa, cioè il puntatore all'inizio del testo, la <strong>lunghezza</strong> (i byte usati) e la <strong>capacità</strong> (i byte già riservati); nello heap i byte del testo.</p>
+<p>Lo ${gl("heap")} serve per i dati la cui dimensione si conosce solo durante l'esecuzione o che possono crescere, come un testo letto da un file. Il programma chiede al sistema un'area di memoria (alloca), ci scrive i dati, e prima o poi deve restituirla. Il programma conserva un <strong>puntatore</strong>, cioè un valore che permette di raggiungere quell’area, e spesso altri metadati. Il puntatore stesso non deve necessariamente trovarsi sullo stack.</p>
+<p>Il primo tipo di questo genere che incontri è <code>String</code>: un testo che possiede i suoi byte e può crescere. Si crea con <code>String::from("ciao")</code> o <code>String::new()</code> (vuota), e si allunga con <code>push_str</code> (aggiunge un testo) e <code>push</code> (aggiunge un <code>char</code>). Una <code>String</code> è fatta di due parti: in un descrittore di dimensione fissa tre informazioni, cioè il puntatore all'inizio del testo, la <strong>lunghezza</strong> (i byte usati) e la <strong>capacità</strong> (i byte già riservati); nello heap i byte del testo.</p>
 ${walk(R`let mut s = String::with_capacity(10);
 s.push_str("Rust");
 println!("lunghezza {}", s.len());
@@ -789,11 +813,11 @@ lunghezza 14`, [
  [`s.push_str(" è veloce");`, "Ora servono 14 byte (la è ne occupa 2): se non ci stanno, la String chiede un'area più grande, ci copia il testo e libera quella vecchia. Il puntatore sullo stack cambia, la variabile no."],
 ])}
 <h3>Chi libera lo heap: il proprietario</h3>
-<p>In Rust ogni valore ha un <strong>proprietario</strong>: la variabile che lo possiede (è l'${gl("ownership")}). Quando il proprietario esce dal suo scope, alla <code>}</code>, il valore viene distrutto, cioè subisce il ${gl("drop")}: per una <code>String</code> vuol dire liberare i suoi byte nello heap. Non c'è garbage collector e non c'è <code>free</code> da scrivere: il compilatore inserisce la liberazione nel punto giusto, e la liberazione avviene durante l'esecuzione, quando il programma arriva in quel punto.</p>
+<p>Nel modello introduttivo dell’${gl("ownership")}, ogni valore posseduto ha un responsabile della sua distruzione. Può essere un binding locale, un campo di una struct o un elemento di una collezione. Quando il proprietario esce dal suo scope, alla <code>}</code>, il valore viene distrutto, cioè subisce il ${gl("drop")}: per una <code>String</code> vuol dire liberare i suoi byte nello heap. Non c'è garbage collector e non c'è <code>free</code> da scrivere: il compilatore inserisce la liberazione nel punto giusto, e la liberazione avviene durante l'esecuzione, quando il programma arriva in quel punto.</p>
 <p>Ma se due variabili possedessero lo stesso testo, alla fine del blocco verrebbe liberato due volte. Per questo assegnare una <code>String</code> a un'altra variabile non copia il testo e non lo condivide: copia solo i tre numeri sullo stack e <strong>sposta</strong> la proprietà. È lo ${gl("move")}, che vedrai nella prossima lezione, e che puoi già guardare nello scenario «Move» del simulatore più sotto.</p>
 <p>Un solo proprietario è la regola di base e quella che userai quasi sempre. Per i casi in cui un dato deve davvero avere più proprietari, la libreria standard offre tipi come <code>Rc</code> e <code>Arc</code>, che contano i proprietari durante l'esecuzione: sono un argomento più avanzato.</p>
 <h3>Copy: i valori che si copiano da soli</h3>
-<p>Per i numeri, <code>bool</code> e <code>char</code> il problema non esiste: copiare qualche byte costa niente e non c'è nulla nello heap da liberare. Questi tipi sono ${gl("copy")}: assegnarli copia il valore, e l'originale resta valido (scenario «Copy» del simulatore).</p>
+<p>Per i numeri, <code>bool</code> e <code>char</code> il problema non esiste: la copia implicita è consentita dal tipo e non c'è nulla nello heap da liberare. Questi tipi sono ${gl("copy")}: assegnarli copia il valore, e l'originale resta valido (scenario «Copy» del simulatore).</p>
 ${snip(R`let a = 5;
 let b = a; // copia: a resta valida
 let s = String::from("ciao");
@@ -916,7 +940,7 @@ ${snipErr("E0382", R`let a = String::from("ciao");
 let b = a;          // move: ora il testo è di b
 println!("{a}");    // error[E0382]: borrow of moved value: a`)}
 <p>Il messaggio <em>value used here after move</em> indica tre punti: dove il valore è nato, dove è stato spostato e dove hai provato a usarlo. Spesso suggerisce anche la correzione, per esempio un <code>.clone()</code>.</p>
-<p>Una variabile spostata non è rotta per sempre: se è <code>mut</code>, puoi darle un valore nuovo, e da lì torna utilizzabile.</p>
+<p>Dopo un move il binding non è utilizzabile finché non viene reinizializzato. Nei casi ordinari puoi assegnargli un nuovo valore se è mutabile; esistono anche casi di reinizializzazione consentiti per binding immutabili dopo un move.</p>
 ${snip(R`let mut a = String::from("primo");
 let b = a;                  // il valore "primo" passa a b
 a = String::from("secondo"); // a riceve un valore nuovo
@@ -1100,7 +1124,7 @@ recap: ["Sullo stesso dato: molti <code>&amp;</code> oppure un solo <code>&amp;m
 theory: `<h3>La regola in una frase</h3>
 <p>Sullo stesso dato, in ogni momento, puoi avere <strong>molti riferimenti in lettura</strong> (<code>&amp;T</code>) <strong>oppure un solo riferimento mutabile</strong> (<code>&amp;mut T</code>), mai entrambi insieme. Molti lettori o un solo scrittore.</p>
 <h3>Arrivare al valore: *</h3>
-<p>Prima di vedere perché esiste la regola, serve un'operazione. Un riferimento è un indirizzo. Per leggere o modificare il valore a cui punta si usa <code>*</code>, la ${gl("deref")}: se <code>n</code> è un <code>&amp;mut i32</code>, <code>*n += 1</code> modifica l'intero, non il riferimento. Senza <code>*</code>, <code>n += 1</code> non compila: non si somma 1 a un indirizzo.</p>
+<p>Prima di vedere perché esiste la regola, serve un'operazione. Un riferimento è un valore che permette di accedere indirettamente a un dato, con garanzie di validità e regole di accesso. Può contenere anche metadati: per esempio un riferimento a una slice contiene anche la lunghezza. Per leggere o modificare il valore a cui punta si usa <code>*</code>, la ${gl("deref")}: se <code>n</code> è un <code>&amp;mut i32</code>, <code>*n += 1</code> modifica l'intero, non il riferimento. Senza <code>*</code>, <code>n += 1</code> non compila: non si somma 1 a un indirizzo.</p>
 ${walk(R`fn incrementa(n: &mut i32) {
     *n += 1;
 }
@@ -1145,7 +1169,7 @@ let b = &mut coppia.1; // un altro campo: nessun conflitto
 *b += 20;
 println!("{} {}", coppia.0, coppia.1);`, R`11 22`)}
 <h3>Quanto dura un prestito</h3>
-<p>Un prestito dura dal momento in cui lo crei fino al suo <strong>ultimo utilizzo</strong>, non per forza fino alla fine del blocco: il compilatore guarda dove usi davvero il riferimento (questa analisi si chiama <em>non-lexical lifetimes</em>, NLL). Per questo un errore come quello sopra si risolve spesso spostando una riga: se l'ultimo uso di <code>primo</code> viene prima del <code>push</code>, non c'è più conflitto. Gli scenari «Conflitto» e «NLL» del simulatore mostrano i due casi.</p>
+<p>In molti esempi semplici il prestito può terminare dopo il suo <strong>ultimo utilizzo</strong>, senza aspettare la fine del blocco; il compilatore considera anche i percorsi di controllo e gli eventuali riferimenti derivati: il compilatore guarda dove usi davvero il riferimento (questa analisi si chiama <em>non-lexical lifetimes</em>, NLL). Per questo un errore come quello sopra si risolve spesso spostando una riga: se l'ultimo uso di <code>primo</code> viene prima del <code>push</code>, non c'è più conflitto. Gli scenari «Conflitto» e «NLL» del simulatore mostrano i due casi.</p>
 ${snip(R`let mut v = vec![1, 2, 3];
 let primo = &v[0];
 println!("primo: {primo}"); // ultimo uso: il prestito finisce qui
@@ -1302,7 +1326,7 @@ fn main() {
 }`, R`Ada ha 36 anni, attivo: true`)}
 <p>La struct possiede i suoi campi: la <code>String</code> <code>nome</code> è stata spostata dentro <code>u</code>, e quando <code>u</code> esce dallo scope viene distrutta insieme ai suoi campi.</p>
 <h3>mut vale per tutta la struct</h3>
-<p>Non esistono campi mutabili e campi immutabili: la mutabilità è della variabile. Con <code>let u</code> nessun campo si può cambiare; con <code>let mut u</code> tutti.</p>
+<p>Non si dichiara un singolo campo con <code>mut</code>. Per assegnare direttamente un campo di una struct posseduta serve normalmente un binding mutabile, oppure accesso tramite un riferimento mutabile. Alcuni tipi della libreria standard consentono anche mutabilità interna, argomento avanzato.</p>
 ${snipErr("E0594", R`struct Contatore { valore: u32 }
 
 fn main() {
@@ -1526,7 +1550,7 @@ fn main() {
 }`, R`sposto di 3, 4`)}
 <h3>match</h3>
 <p><code>match</code> confronta un valore con una serie di ${gl("pattern")} ed esegue il ramo del primo che corrisponde. Ogni ramo ha la forma <code>pattern =&gt; espressione</code>. Un pattern può estrarre i dati della variante in nuove variabili: nel frammento sopra, <code>Messaggio::Scrivi(testo)</code> crea <code>testo</code> con la <code>String</code> della variante. Come <code>if</code>, <code>match</code> è un'espressione: tutti i rami devono produrre lo stesso tipo.</p>
-<p>La sua proprietà più importante è che deve essere <strong>esaustivo</strong>: ogni valore possibile deve finire in un ramo. Se aggiungi una variante a un enum, il compilatore ti indica tutti i <code>match</code> da aggiornare.</p>
+<p>La sua proprietà più importante è che deve essere <strong>esaustivo</strong>: ogni valore possibile deve finire in un ramo. Se aggiungi una variante a un enum, il compilatore segnala i <code>match</code> che non sono più esaustivi. Un ramo jolly <code>_</code> può già coprire la nuova variante.</p>
 ${snipErr("E0004", R`enum Semaforo { Rosso, Giallo, Verde }
 
 fn main() {
@@ -1555,7 +1579,7 @@ fn main() {
     println!();
 }`, R`zero pochi qualcuno negativo tanti`)}
 <h3>Option al posto di null</h3>
-<p>Rust non ha <code>null</code>. Un valore che può mancare ha tipo <code>Option&lt;T&gt;</code>, un enum della libreria standard con due varianti: <code>Some(valore)</code> e <code>None</code>. <code>T</code> sta per «un tipo qualsiasi»: <code>Option&lt;u32&gt;</code> è un <code>Option</code> che, se c'è, contiene un <code>u32</code> (come si scrivono tipi così lo vedrai in <a href="#lezione-generics">Generics</a>). Un <code>Option&lt;u32&gt;</code> non è un <code>u32</code>: per usare il numero devi prima dire cosa fare se non c'è, e così l'errore «valore assente» non può sfuggirti.</p>
+<p>I riferimenti di Rust non possono essere nulli; per rappresentare un valore opzionale si usa <code>Option</code>. I puntatori grezzi, argomento avanzato, possono invece essere nulli. Un valore che può mancare ha tipo <code>Option&lt;T&gt;</code>, un enum della libreria standard con due varianti: <code>Some(valore)</code> e <code>None</code>. <code>T</code> sta per «un tipo qualsiasi»: <code>Option&lt;u32&gt;</code> è un <code>Option</code> che, se c'è, contiene un <code>u32</code> (come si scrivono tipi così lo vedrai in <a href="#lezione-generics">Generics</a>). Un <code>Option&lt;u32&gt;</code> non è un <code>u32</code>: per usare il numero devi prima dire cosa fare se non c'è, e così l'errore «valore assente» non può sfuggirti.</p>
 ${snip(R`fn eta(nome: &str) -> Option<u32> {
     match nome {
         "Ada" => Some(36),
@@ -1793,7 +1817,7 @@ for n in nomi {          // consuma la lista
 println!("{}", nomi.len()); // error[E0382]: nomi è stata spostata nel for`)}
 <h3>String e &amp;str</h3>
 <p>Ci sono due tipi di testo. <code>String</code> possiede il suo testo nello heap e si può modificare: <code>push</code> aggiunge un carattere, <code>push_str</code> un testo, <code>format!</code> ne costruisce una nuova come <code>println!</code>. <code>&amp;str</code> è una vista in sola lettura su un testo che sta da qualche altra parte: i letterali tra virgolette sono <code>&amp;str</code>, e <code>&amp;s</code> su una <code>String</code> si può usare come <code>&amp;str</code>.</p>
-<p>Il testo in Rust è sempre UTF-8, e i caratteri occupano da 1 a 4 byte. Per questo <code>len()</code> conta i byte e non si può prendere un carattere con un indice: <code>s[0]</code> non compila, perché il primo byte potrebbe essere metà di una «è».</p>
+<p><code>String</code> e <code>str</code> contengono sempre UTF-8 valido; un valore scalare Unicode richiede da 1 a 4 byte in questa codifica. Un carattere percepito dall’utente può comprendere più valori scalari. Per questo <code>len()</code> conta i byte e non si può prendere un carattere con un indice: <code>s[0]</code> non compila: l’indice di byte non coincide necessariamente con un confine UTF-8, e accedere al carattere di posizione n non sarebbe in generale un’operazione a costo costante.</p>
 ${snipErr("E0277", R`let s = String::from("èra");
 let c = s[0]; // error[E0277]: String non si indicizza con un numero`)}
 <p>Per i caratteri c'è <code>s.chars()</code>, che li produce uno alla volta: puoi scorrerli con un <code>for</code>, prendere il primo con <code>.next()</code> (un <code>Option</code>, perché il testo potrebbe essere vuoto) o contarli con <code>.count()</code>.</p>
@@ -1830,7 +1854,7 @@ fn main() {
  [`conteggi.get("z")`, "Una chiave che non c'è: <code>None</code>."],
 ])}
 <p>In forma compatta le tre righe diventano <code>*conteggi.entry(parola).or_insert(0) += 1;</code>.</p>
-<p>L'ordine in cui una <code>HashMap</code> restituisce le chiavi non è definito e cambia tra un'esecuzione e l'altra. Per un risultato ordinato si usa <code>BTreeMap</code>, che si usa allo stesso modo ma tiene le chiavi in ordine. Scorrere una mappa con <code>for (chiave, valore) in &amp;mappa</code> dà le coppie. Per un insieme di valori senza ripetizioni c'è <code>HashSet</code>.</p>
+<p>L'ordine in cui una <code>HashMap</code> restituisce le chiavi non è garantito e può cambiare tra un'esecuzione e l'altra. Per un risultato ordinato per chiave puoi usare <code>BTreeMap</code>: molte operazioni sono simili, ma le chiavi richiedono <code>Ord</code> anziché <code>Hash</code> ed <code>Eq</code>. Scorrere una mappa con <code>for (chiave, valore) in &amp;mappa</code> dà le coppie. Per un insieme di valori senza ripetizioni c'è <code>HashSet</code>.</p>
 ${snip(R`use std::collections::BTreeMap;
 
 fn main() {
@@ -2166,7 +2190,7 @@ goals: ["definire un trait e implementarlo per tipi diversi", "scrivere una funz
 needs: ["struct", "enum"],
 recap: ["Un trait è un elenco di metodi; <code>impl Trait for Tipo</code> li implementa per un tipo.", "Un metodo con un corpo nel trait è di default: si può tenere o sostituire.", "<code>fn f(x: &amp;impl Trait)</code> accetta ogni tipo che implementa il trait, e dentro puoi usare solo i suoi metodi.", "<code>Debug</code>, <code>Clone</code>, <code>PartialEq</code>… si ottengono con <code>derive</code>; <code>Display</code> lo scrivi tu.", "Puoi implementare un trait per un tipo solo se almeno uno dei due è tuo."],
 theory: `<h3>Due tipi, lo stesso comportamento</h3>
-<p>Immagina un libro e un film. Sono tipi diversi, con campi diversi, ma per entrambi vuoi poter ottenere una descrizione. Potresti scrivere un metodo <code>descrivi</code> in ciascuno, ma una funzione che voglia accettare «qualcosa che si sa descrivere» non avrebbe modo di dirlo. Un ${gl("trait")} dà un nome a quel comportamento: è un elenco di metodi, con la loro firma.</p>
+<p>Immagina un libro e un film. Sono tipi diversi, con campi diversi, ma per entrambi vuoi poter ottenere una descrizione. Potresti scrivere un metodo <code>descrivi</code> in ciascuno, ma una funzione che voglia accettare «qualcosa che si sa descrivere» non avrebbe modo di dirlo. Un ${gl("trait")} dà un nome a quel comportamento: definisce un contratto di comportamento: può comprendere metodi, tipi associati e costanti associate. Un trait può anche non avere metodi, come Copy.</p>
 ${walk(R`trait Descrivibile {
     fn descrivi(&self) -> String;
 }
@@ -2199,7 +2223,7 @@ il film «Alien» del 1979`, [
  ["l.descrivi()", "Si chiama come un metodo qualsiasi."],
 ])}
 <h3>Funzioni che accettano un trait</h3>
-<p>Il vantaggio arriva quando scrivi funzioni che accettano «qualsiasi tipo con questo comportamento». <code>fn annuncia(x: &amp;impl Descrivibile)</code> accetta un <code>&amp;Libro</code>, un <code>&amp;Film</code> o un riferimento a qualsiasi altro tipo che implementi il trait. Dentro puoi chiamare solo i metodi del trait: la funzione non sa altro del tipo vero.</p>
+<p>Il vantaggio arriva quando scrivi funzioni che accettano «qualsiasi tipo con questo comportamento». <code>fn annuncia(x: &amp;impl Descrivibile)</code> accetta un <code>&amp;Libro</code>, un <code>&amp;Film</code> o un riferimento a qualsiasi altro tipo che implementi il trait. Dentro puoi usare le operazioni garantite dal trait e dagli altri vincoli del tipo; non puoi fare affidamento sui metodi specifici di Libro o Film.</p>
 ${snip(R`trait Descrivibile {
     fn descrivi(&self) -> String;
 }
@@ -2501,7 +2525,7 @@ fn main() {
     println!("{}", ultimo_i32(&vec![7, 8]));
 }`, R`2
 8`)}
-<p>Per una lista di testi o di caratteri il corpo sarebbe identico: cambierebbe solo il tipo. I ${gl("generics")} permettono di scriverla una volta sola, sostituendo <code>i32</code> con un parametro di tipo, <code>T</code>, dichiarato tra parentesi angolari dopo il nome. A ogni chiamata il compilatore deduce che cosa è <code>T</code>.</p>
+<p>Per una lista di testi o di caratteri il corpo potrebbe essere identico: cambierebbe solo il tipo. I ${gl("generics")} permettono di scriverla una volta sola, sostituendo <code>i32</code> con un parametro di tipo, <code>T</code>, dichiarato tra parentesi angolari dopo il nome. A ogni chiamata il compilatore deduce che cosa è <code>T</code>.</p>
 ${snip(R`fn ultimo<T>(v: &[T]) -> &T {
     &v[v.len() - 1]
 }
@@ -2760,7 +2784,7 @@ ${snipErr("E0597", R`let r;
     r = &x;       // error[E0597]: x non vive abbastanza
 }                 // qui x viene distrutta
 println!("{r}");  // ma r la userebbe ancora`)}
-<p>Ogni riferimento ha una ${gl("lifetime")}: il tratto di programma in cui deve restare valido, cioè dalla sua creazione all'ultimo uso. Il borrow checker controlla che quel tratto stia tutto dentro la vita del valore a cui punta.</p>
+<p>Ogni riferimento ha una ${gl("lifetime")}: una relazione di validità analizzata dal compilatore. Negli esempi semplici puoi immaginarla come la regione in cui il riferimento è necessario, spesso fino all’ultimo uso. Il borrow checker controlla che quel tratto stia tutto dentro la vita del valore a cui punta.</p>
 <h3>Quando servono le annotazioni</h3>
 <p>Dentro una funzione il compilatore vede tutto e non ha bisogno di aiuto. Il problema nasce ai confini: quando una funzione riceve dei riferimenti e ne restituisce uno, chi la chiama deve sapere da quale dipende il risultato, perché è quello che deve restare vivo. La firma deve dirlo.</p>
 ${snipErr("E0106", R`fn piu_lunga(x: &str, y: &str) -> &str { // error[E0106]: il risultato viene da x o da y?
@@ -2835,7 +2859,7 @@ fn main() {
     let e = Estratto { testo: &libro[0..5] }; // i primi 5 byte
     println!("{} ({})", e.testo, e.lunghezza());
 }`, R`C'era (5)`)}
-<p><code>&amp;libro[0..5]</code> è una slice di testo: i byte dalla posizione 0 alla 5 esclusa (gli indici devono cadere tra un carattere e l'altro). Spesso è più semplice far possedere i dati alla struct, con una <code>String</code> invece di un <code>&amp;str</code>: la regola pratica è usare riferimenti nelle struct solo quando servono davvero.</p>
+<p><code>&amp;libro[0..5]</code> è una slice di testo: i byte dalla posizione 0 alla 5 esclusa (gli indici devono essere confini validi di valori scalari UTF-8). Spesso è più semplice far possedere i dati alla struct, con una <code>String</code> invece di un <code>&amp;str</code>: la regola pratica è usare riferimenti nelle struct solo quando servono davvero.</p>
 <h3>'static</h3>
 <p><code>&amp;'static str</code> è un riferimento valido per tutto il programma, come i letterali stringa, scritti direttamente nell'eseguibile. Quando un errore suggerisce di aggiungere <code>'static</code>, di solito non è la correzione giusta: il problema vero è che un riferimento vive troppo a lungo, e conviene restituire un valore posseduto. (Incontrerai anche <code>T: 'static</code> come bound di un generico: è un'altra cosa, e significa che <code>T</code> non contiene riferimenti a dati di durata limitata, per esempio perché possiede tutto ciò che contiene.)</p>
 <p class="py"><b>Se vieni da Python</b>CPython, l'interprete più diffuso, tiene in vita un oggetto finché qualcuno lo riferisce, contando i riferimenti durante l'esecuzione. Il borrow checker di Rust non conta niente: dimostra in compilazione che nessun riferimento sopravvive al suo valore, e le lifetime sono il linguaggio di quella dimostrazione. Il conteggio dei riferimenti in Rust esiste, ma solo se lo chiedi, con <code>Rc</code> e <code>Arc</code>.</p>`,
@@ -2971,7 +2995,7 @@ goals: ["scrivere closure e capire cosa catturano", "capire un iteratore a parti
 needs: ["collezioni", "generics"],
 recap: ["Una closure <code>|x| …</code> è una funzione anonima che può usare le variabili intorno.", "Un iteratore ha <code>next()</code>: <code>Some(elemento)</code> finché ce ne sono, poi <code>None</code>. Il <code>for</code> lo usa.", "<code>iter()</code> dà <code>&amp;T</code>, <code>iter_mut()</code> <code>&amp;mut T</code>, <code>into_iter()</code> <code>T</code>.", "Adattatori (<code>map</code>, <code>filter</code>…) costruiscono; consumatori (<code>sum</code>, <code>count</code>, <code>collect</code>…) eseguono.", "<code>filter</code> passa alla closure un riferimento all'elemento: con <code>iter()</code> sugli interi arriva un <code>&amp;&amp;i32</code>."],
 theory: `<h3>Dal for all'iteratore</h3>
-<p>Un ${gl("iteratore")} è un valore che produce elementi uno alla volta. Ha un solo metodo indispensabile, <code>next()</code>, che restituisce <code>Some(elemento)</code> finché ce ne sono, e poi <code>None</code>. Il ciclo <code>for</code> che usi da tempo non fa altro che chiamare <code>next()</code> finché non arriva <code>None</code>.</p>
+<p>Un ${gl("iteratore")} è un valore che produce elementi uno alla volta. Ha un solo metodo indispensabile, <code>next()</code>, che restituisce <code>Some(elemento)</code> finché ce ne sono, e poi <code>None</code>. Il ciclo <code>for</code> converte prima la sequenza in un iteratore tramite <code>IntoIterator</code>, poi chiama <code>next()</code> fino al primo <code>None</code>. In generale un Iterator non garantisce di restituire sempre None dopo il primo None.</p>
 ${snip(R`let voti = [7, 4, 9];
 let mut it = voti.iter(); // un iteratore sugli elementi, prestati
 println!("{:?}", it.next());
@@ -3011,7 +3035,7 @@ println!("{:?} {:?} {somma}", doppi, pari);`, R`[2, 4, 6, 8] [2, 4] 10`)}
 <tr><td><code>.filter(|v| **v &gt;= 6)</code></td><td>ancora <code>&amp;i32</code>, solo quelli che passano</td><td><code>&amp;&amp;i32</code>: un riferimento all'elemento, che è già un riferimento</td></tr>
 <tr><td><code>.copied()</code></td><td><code>i32</code>: copie dei valori</td><td></td></tr>
 <tr><td><code>.collect()</code></td><td><code>Vec&lt;i32&gt;</code></td><td></td></tr></table>
-<p><code>filter</code> passa sempre alla closure un riferimento all'elemento, perché deve solo guardarlo e poi restituirlo intatto. Con <code>iter()</code> l'elemento è un <code>&amp;i32</code>, quindi arriva un <code>&amp;&amp;i32</code>: per confrontarlo con un numero si dereferenzia due volte, <code>**v</code>, oppure si scompone nel pattern dei parametri, <code>|&amp;&amp;v| v &gt;= 6</code>. <code>map</code> invece riceve l'elemento così com'è, un <code>&amp;i32</code>; e per l'aritmetica, come <code>n * 2</code>, Rust accetta un <code>&amp;i32</code> direttamente. Il confronto <code>==</code> o <code>&gt;=</code> invece vuole due operandi dello stesso tipo: per questo lì serve <code>*</code>.</p>
+<p><code>filter</code> passa sempre alla closure un riferimento all'elemento, perché deve solo guardarlo e poi restituirlo intatto. Con <code>iter()</code> l'elemento è un <code>&amp;i32</code>, quindi arriva un <code>&amp;&amp;i32</code>: per confrontarlo con un numero si dereferenzia due volte, <code>**v</code>, oppure si scompone nel pattern dei parametri, <code>|&amp;&amp;v| v &gt;= 6</code>. <code>map</code> invece riceve l'elemento così com'è, un <code>&amp;i32</code>; e per l'aritmetica, come <code>n * 2</code>, Rust accetta un <code>&amp;i32</code> direttamente. Il confronto è definito dai trait PartialEq e PartialOrd, che possono anche supportare tipi diversi. In questo esempio non esiste il confronto richiesto tra un riferimento e un intero: per questo serve dereferenziare.</p>
 ${snip(R`let voti = vec![7, 4, 9, 6, 10];
 let promossi: Vec<i32> = voti.iter().filter(|v| **v >= 6).copied().collect();
 let anche_cosi: Vec<i32> = voti.iter().copied().filter(|&v| v >= 6).collect();
@@ -3134,7 +3158,7 @@ theory: `<h3>Gli strumenti sul tuo computer</h3>
 <tr><td><code>cargo clippy</code></td><td>segnala codice che funziona ma si può scrivere meglio</td></tr></table>
 <h3>Crate, dipendenze e moduli</h3>
 <p>Un ${gl("crate")} è ciò che il compilatore compila in un colpo: un programma (con <code>main.rs</code>) o una libreria (con <code>lib.rs</code>). Un progetto Cargo, il <em>package</em>, contiene uno o più crate. Le librerie pubblicate si trovano su crates.io: per usarne una aggiungi una riga a <code>Cargo.toml</code>, come <code>serde = "1"</code>, oppure lanci <code>cargo add serde</code>, e Cargo la scarica alla compilazione successiva. È ciò che fanno i progetti di Rust applicato nella parte «in un progetto vero».</p>
-<p>Dentro un crate il codice si organizza in moduli. Un ${gl("modulo")} si dichiara con <code>mod nome { … }</code> (oppure in un file <code>nome.rs</code>) e raggruppa funzioni, struct e altri moduli. Tutto ciò che sta in un modulo è <strong>privato</strong> per default: per usarlo da fuori va dichiarato <code>pub</code>. Si raggiunge con un percorso fatto di <code>::</code>, come hai già fatto con <code>String::from</code> e <code>std::collections::HashMap</code>; <code>use</code> importa un percorso una volta, così poi basta il nome breve.</p>
+<p>Dentro un crate il codice si organizza in moduli. Un ${gl("modulo")} si dichiara con <code>mod nome { … }</code> (oppure in un file <code>nome.rs</code>) e raggruppa funzioni, struct e altri moduli. Molti elementi sono privati per impostazione predefinita: sono accessibili nel modulo che li definisce e nei suoi discendenti. Per renderli accessibili altrove si può usare <code>pub</code> o una visibilità più ristretta come <code>pub(crate)</code>. Si raggiunge con un percorso fatto di <code>::</code>, come hai già fatto con <code>String::from</code> e <code>std::collections::HashMap</code>; <code>use</code> importa un percorso una volta, così poi basta il nome breve.</p>
 ${snip(R`mod geometria {
     pub fn area_quadrato(lato: f64) -> f64 {
         lato * lato
@@ -3174,7 +3198,7 @@ ${walk(R`fn main() {
 <ul><li><code>assert!(condizione)</code> va in panic se la condizione è falsa;</li>
 <li><code>assert_eq!(a, b)</code> va in panic se <code>a</code> e <code>b</code> sono diversi, e stampa entrambi i valori: è il più usato;</li>
 <li><code>assert_ne!(a, b)</code> il contrario.</li></ul>
-<p>Per convenzione i test stanno in fondo al file, in un modulo <code>tests</code> preceduto da <code>#[cfg(test)]</code>, che lo fa compilare solo quando esegui i test. <code>use super::*;</code> importa nel modulo tutto ciò che sta nel file, così i test possono chiamare le tue funzioni.</p>
+<p>Per convenzione i test stanno in fondo al file, in un modulo <code>tests</code> preceduto da <code>#[cfg(test)]</code>, che lo fa compilare solo quando esegui i test. <code>use super::*;</code> porta in scope i nomi accessibili del modulo padre, così i test possono chiamare anche le funzioni private. <code>super</code> indica il modulo padre, non necessariamente il file.</p>
 ${snip(R`fn sconto(prezzo: u32, percentuale: u32) -> u32 {
     prezzo - prezzo * percentuale / 100
 }
@@ -3197,6 +3221,7 @@ mod tests {
 fn main() {
     println!("{}", sconto(200, 10));
 }`, R`180`)}
+<p>Questa è la convenzione per gli unit test: mettili in fondo al modulo che contiene il codice da verificare, anche se quel modulo si trova in un file diverso da main.rs. Per un progetto con una libreria, i test di integrazione nella cartella <code>tests/</code> sono crate separati e verificano l’API pubblica. Un test non deve essere richiamato da <code>main</code>: Cargo genera il programma che esegue i test. Organizza i test vicino al codice quando aiutano a comprenderlo; separali quando verificano l’interazione tra componenti.</p>
 <p>Con <code>cargo run</code> il modulo dei test non viene nemmeno compilato; con <code>cargo test</code> l'output è simile a <code>test tests::dieci_per_cento ... ok</code>, una riga per test, e un riepilogo finale. È lo stesso output che vedi negli esercizi di allenamento e nei progetti applicati, dove il pulsante Verifica esegue i test sul Playground.</p>
 <p class="py"><b>Se vieni da Python</b>Cargo fa il lavoro di <code>pip</code>, <code>venv</code>, <code>pyproject.toml</code> e <code>pytest</code> insieme, e <code>Cargo.toml</code> somiglia a <code>pyproject.toml</code>. <code>assert_eq!</code> è l'equivalente di <code>assert a == b</code> in pytest. I moduli somigliano ai moduli Python, ma tutto è privato finché non scrivi <code>pub</code>.</p>`,
 example: `mod conti {
@@ -3518,7 +3543,7 @@ intro: "Modella una lista della spesa con le struct, calcola il totale con gli i
 steps: [
 {
 title: "L'articolo",
-theory: `<p>Ogni articolo ha un nome, un prezzo unitario e una quantità. Usiamo <code>String</code> per il nome (lo possediamo), <code>f64</code> per il prezzo e <code>u32</code> per la quantità, che non può essere negativa.</p>
+theory: `<p>Ogni articolo ha un nome, un prezzo unitario e una quantità. Usiamo <code>String</code> per il nome (lo possediamo), <code>f64</code> per il prezzo (semplificazione didattica: per contabilità reale preferire centesimi interi o un tipo decimale) e <code>u32</code> per la quantità, che non può essere negativa.</p>
 <p>Per moltiplicare prezzo e quantità bisogna convertire: <code>self.quantita as f64</code>.</p>
 <p>Una nota da tenere a mente: <code>f64</code> va bene per questo esercizio, ma non rappresenta esattamente i decimali (<code>0.1 + 0.2</code> non fa esattamente <code>0.3</code>). Nei programmi veri gli importi si salvano come interi in centesimi (<code>u64</code>) o con un tipo decimale apposito.</p>`,
 task: `Dichiara i campi di <code>Articolo</code> e completa il metodo <code>totale</code>.`,

@@ -1,4 +1,4 @@
-# Rust, scrivendo
+# Rust in pratica
 
 Una web app per imparare Rust in italiano, scrivendo codice.
 

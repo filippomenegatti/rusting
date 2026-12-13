@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Rust, scrivendo</title>
+<title>Rust in pratica</title>
 <meta name="claude:search" content="Corso interattivo di Rust in italiano: diciassette lezioni sulle basi, con un simulatore visivo di stack e heap, e tre progetti guidati in cui scrivi il codice in un editor con evidenziazione; domande per prevedere se il codice compila e cosa stampa, esercizi di allenamento verificati con test, progetti applicati su CSV, JSON e un programma a riga di comando, ripasso a intervalli crescenti; lo compili ed esegui sul Rust Playground con il pulsante Verifica e confronti l'output con quello atteso. Banda color ruggine con un granchio, editor scuro e pannello di verifica. Simile a un tutorial interattivo o a un playground di programmazione.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Alfa+Slab+One&family=Fira+Sans:ital,wght@0,400;0,500;0,600;1,400&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
@@ -278,7 +278,7 @@ details.tests pre{margin-top:8px}
    <path d="M52 48 Q60 54 68 48" stroke="#8f2812" stroke-width="2.5" fill="none" stroke-linecap="round"/>
   </svg>
   <div class="t">
-   <h1>Rust, scrivendo</h1>
+   <h1>Rust in pratica</h1>
    <p>Diciassette lezioni sulle basi, tre progetti guidati, otto esercizi di allenamento e tre progetti di Rust applicato: CSV, JSON e riga di comando. Prevedi, scrivi il codice, verificalo sul compilatore vero e ripassa.</p>
   </div>
   <div class="prog"><span id="progtxt">0 di 48 esercizi completati</span><div class="bar"><i id="progbar" style="width:0"></i></div></div>
@@ -7629,7 +7629,7 @@ function render() {
   else if (r.kind == "g") glossaryView();
   else ripassoView();
   const t = r.kind == "l" ? lessonTitle(r.id) : r.kind == "p" ? PROJECTS.find(p => p.id == r.id).title : r.kind == "a" ? PRACTICE.find(p => p.id == r.id).title : r.kind == "g" ? "Glossario" : "Ripasso";
-  document.title = t + " · Rust, scrivendo";
+  document.title = t + " · Rust in pratica";
   decorate($("#main"));
   $("#nav").classList.remove("open"); $("#navbtn").setAttribute("aria-expanded", "false");
 }

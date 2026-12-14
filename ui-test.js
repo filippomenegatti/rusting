@@ -265,13 +265,90 @@ const panel = page => page.locator("#panel").innerText();
     await page.close();
   });
 
-  // Mobile: niente scorrimento orizzontale nelle viste principali.
+  // Sincronizzazione: due dispositivi e un GitHub simulato in memoria.
+  await block("sincronizzazione", async () => {
+    const TOKEN = "ghp_prova123";
+    const gists = new Map(), log = [];
+    const fake = async page => page.route("https://api.github.com/**", async route => {
+      const req = route.request(), u = new (require("url").URL)(req.url()), m = req.method();
+      log.push(m + " " + u.pathname);
+      const send = (status, body, headers = {}) => route.fulfill({ status, contentType: "application/json", headers: { "access-control-allow-origin": "*", ...headers }, body: JSON.stringify(body) });
+      if (req.headers()["authorization"] != "Bearer " + TOKEN) return send(401, { message: "Bad credentials" });
+      if (u.pathname == "/user") return send(200, { login: "studente" }, { "x-oauth-scopes": "gist" });
+      if (u.pathname == "/gists" && m == "GET") return send(200, [...gists.values()].map(g => ({ id: g.id, files: { [Object.keys(g.files)[0]]: { filename: Object.keys(g.files)[0] } } })));
+      if (u.pathname == "/gists" && m == "POST") { const b = JSON.parse(req.postData()); const g = { id: "g" + (gists.size + 1), public: b.public, files: b.files }; gists.set(g.id, g); return send(201, g); }
+      const g = gists.get(u.pathname.split("/")[2]);
+      if (!g) return send(404, { message: "Not Found" });
+      if (m == "PATCH") { Object.assign(g.files, JSON.parse(req.postData()).files); return send(200, g); }
+      return send(200, g);
+    });
+    const content = () => JSON.parse([...gists.values()][0].files["rust-in-pratica.json"].content);
+    const waitFor = async (page, fn, what) => { for (let i = 0; i < 150; i++) { if (await fn()) return; await page.waitForTimeout(40); } throw new Error("attesa scaduta: " + what); };
+
+    // Dispositivo A, con un esercizio superato: senza collegamento non parla con GitHub.
+    const A = (await fresh(browser, { done: { ciao: 1 }, ok: { ciao: { v: 2, h: "0123abcd" } }, code: { ciao: "// A" } })).page;
+    await fake(A);
+    await open(A, "sincronizza");
+    check(log.length == 0, "sync: richieste a GitHub senza collegamento", log);
+    await A.fill("#synctok", "sbagliato"); await A.click("#syncgo");
+    await waitFor(A, async () => /non accetta il token/.test(await A.locator("#syncst").innerText()), "messaggio token rifiutato");
+    await A.fill("#synctok", TOKEN); await A.click("#syncgo");
+    await waitFor(A, () => gists.size == 1, "creazione del Gist");
+    await waitFor(A, async () => /Sincronizzato/.test(await A.locator("#syncst").innerText()), "esito su A");
+    const g = [...gists.values()][0];
+    check(g.public === false, "sync: il Gist non è segreto");
+    check(content().done.ciao === 1 && content().code.ciao == "// A", "sync: il Gist non contiene i progressi di A");
+    check(!JSON.stringify(g).includes(TOKEN), "sync: il token è finito nel Gist");
+    check(!JSON.stringify(await stored(A)).includes(TOKEN), "sync: il token è finito nei progressi esportabili");
+
+    // Dispositivo B, vuoto: collegandosi trova il Gist e riceve i progressi.
+    const B = (await fresh(browser, null)).page;
+    await fake(B);
+    await open(B, "sincronizza");
+    await B.fill("#synctok", TOKEN); await B.click("#syncgo");
+    await waitFor(B, async () => (await stored(B)).done && (await stored(B)).done.ciao === 1, "progressi arrivati su B");
+    check(gists.size == 1, "sync: B ha creato un secondo Gist");
+    check(/1 di \d+ esercizi/.test(await B.locator("#progtxt").innerText()), "sync: la barra di B non conta l'esercizio di A");
+
+    // B scrive codice: dopo pochi secondi finisce nel Gist; A lo riceve con «Sincronizza ora».
+    await open(B, "lezione-variabili");
+    await B.locator("#code").fill("// scritto su B");
+    await waitFor(B, () => Object.values(content().code).includes("// scritto su B"), "codice di B nel Gist");
+    await open(A, "sincronizza");
+    await waitFor(A, async () => await A.locator("#syncnow").isEnabled(), "pagina collegata");
+    await A.click("#syncnow");
+    await waitFor(A, async () => Object.values((await stored(A)).code || {}).includes("// scritto su B"), "codice di B arrivato su A");
+    check((await stored(A)).code.ciao == "// A", "sync: A ha perso il suo codice");
+
+    // Scollegare toglie il token e lascia i progressi.
+    await A.click("#syncoff");
+    check(await A.evaluate(k => localStorage.getItem(k + "-sync"), KEY) === null, "sync: il token resta dopo Scollega");
+    check((await stored(A)).done.ciao === 1, "sync: Scollega ha cancellato i progressi");
+    check(!A.errors.length && !B.errors.length, "errori JavaScript:", A.errors, B.errors);
+    await A.close(); await B.close();
+  });
+
+  // Mobile: niente sporge dalla colonna, in nessuna pagina. La pagina taglia ciò
+  // che esce (overflow-x: clip), quindi non basta guardare scrollWidth: si cercano
+  // gli elementi che escono dallo schermo senza un contenitore che scorre.
   await block("mobile", async () => {
     const { page } = await fresh(browser, null, { viewport: { width: 390, height: 844 } });
-    for (const h of ["lezione-ciao", "lezione-variabili", "lezione-prestiti", "lezione-generics", "lezione-cargo", "progetto-csv", "progetto-json", "allenamento-correggi", "ripasso", "glossario"]) {
+    await open(page, "lezione-ciao");
+    const hashes = [...new Set(await page.$$eval('a[href^="#"]', as => as.map(a => a.getAttribute("href").slice(1)).filter(h => h)))];
+    check(hashes.length > 30, "mobile: poche pagine trovate", hashes.length);
+    for (const h of hashes) {
       await open(page, h);
-      const w = await page.evaluate(() => document.documentElement.scrollWidth);
-      check(w <= 390, "mobile:", h, "è largo", w);
+      await page.$$eval("#main details", ds => ds.forEach(d => d.open = true));
+      const out = await page.evaluate(() => {
+        const W = document.documentElement.clientWidth, bad = [];
+        const scrolls = el => { for (let p = el.parentElement; p && p != document.body; p = p.parentElement) { const o = getComputedStyle(p).overflowX; if (o == "auto" || o == "scroll" || o == "hidden") return true; } return false; };
+        for (const el of document.querySelectorAll("#main *")) {
+          const r = el.getBoundingClientRect();
+          if (r.width && r.right > W + 1 && !scrolls(el)) bad.push(el.tagName.toLowerCase() + "." + el.className + " → " + Math.round(r.right));
+        }
+        return { w: document.documentElement.scrollWidth, bad: bad.slice(0, 3) };
+      });
+      check(out.w <= 390 && !out.bad.length, "mobile:", h, "sporge", out.w, out.bad);
     }
     await page.close();
   });

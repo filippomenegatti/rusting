@@ -196,6 +196,30 @@ const byPractice = Object.fromEntries(PRACTICE.map(p => ["pratica-" + p.id, p]))
     let threw = false; try { L.validProgress(bad, ctx); } catch (e) { threw = true; }
     if (!threw) fail("logic: validProgress accetta un file non valido:", JSON.stringify(bad));
   }
+  const v4 = L.validProgress({ app: "rusting", schema: 3, t: { "code/ciao": 5, "code/ignoto": 5, "quiz/tipi-1": 7, "step/ascii": -1, "rev/ciao-1": 1.5, "nonso": 3 } }, ctx);
+  eq("schema 3: momenti solo per chiavi note", v4.t, { "code/ciao": 5, "quiz/tipi-1": 7 });
+  // sincronizzazione: marcature e unione
+  const E = () => ({ code: {}, done: {}, step: {}, quiz: {}, rev: {}, ok: {}, qt: {}, t: {} });
+  const st = L.stamp({ ...E(), code: { a: "x", b: "y" }, quiz: { q: 1 } }, { ...E(), code: { a: "x", b: "z", c: "w" }, quiz: {} }, 100);
+  eq("stamp: cambiate, nuove e cancellate", st.t, { "code/b": 100, "code/c": 100, "quiz/q": 100 });
+  const A = { ...E(), code: { a: "nuovo", b: "vecchio" }, t: { "code/a": 20, "code/b": 5 }, done: { a: 1 } };
+  const B = { ...E(), code: { a: "altro", b: "recente" }, t: { "code/a": 10, "code/b": 9 }, done: { b: 1 } };
+  const m1 = L.merge(A, B);
+  eq("merge: vince la modifica più recente", [m1.code, m1.t], [{ a: "nuovo", b: "recente" }, { "code/a": 20, "code/b": 9 }]);
+  eq("merge: i traguardi si sommano", m1.done, { a: 1, b: 1 });
+  eq("merge: simmetrico sui valori", L.merge(B, A).code, m1.code);
+  const m2 = L.merge({ ...E(), quiz: {}, t: { "quiz/q": 30 } }, { ...E(), quiz: { q: 2 }, t: { "quiz/q": 10 } });
+  eq("merge: cancellazione più recente vince", [m2.quiz, m2.t], [{}, { "quiz/q": 30 }]);
+  const m3 = L.merge({ ...E(), quiz: {}, t: { "quiz/q": 10 } }, { ...E(), quiz: { q: 2 }, t: { "quiz/q": 30 } });
+  eq("merge: valore più recente vince su cancellazione", m3.quiz, { q: 2 });
+  const m4 = L.merge({ ...E(), step: { ascii: 1 }, qt: { q: 2 }, rev: { q: { b: 1, due: "2026-12-20" } } }, { ...E(), step: { ascii: 3 }, qt: { q: 1 }, rev: { q: { b: 3, due: "2026-12-18" } }, quiz: { r: 0 } });
+  eq("merge senza momenti: più avanti e valori presenti", [m4.step, m4.qt, m4.rev, m4.quiz, m4.t], [{ ascii: 3 }, { q: 2 }, { q: { b: 3, due: "2026-12-18" } }, { r: 0 }, {}]);
+  const good = "fn main() {}", okG = { v: 2, h: L.hash(good) };
+  const m5 = L.merge({ ...E(), code: { a: "bozza" }, done: { a: 1 }, ok: { a: { v: 2, h: L.hash("x") } } }, { ...E(), code: { a: good }, done: { a: 1 }, ok: { a: okG } });
+  eq("merge senza momenti: vince il codice verificato, e il suo ok", [m5.code, m5.ok], [{ a: good }, { a: okG }]);
+  const m6 = L.merge({ ...E(), done: { a: 1 }, ok: { a: { v: 1, h: "00000000" } } }, { ...E(), done: { a: 1 }, ok: { a: { v: 2, h: "11111111" } } });
+  eq("merge: ok della versione più recente del verificatore", m6.ok, { a: { v: 2, h: "11111111" } });
+  eq("merge: idempotente", L.merge(m1, m1), m1);
   eq("hash stabile e diverso", [L.hash("abc") === L.hash("abc"), L.hash("abc") === L.hash("abd"), /^[0-9a-f]{8}$/.test(L.hash(""))], [true, false, true]);
 }
 // Contratto di verdictTests (review v2, V2-06) su risposte simulate del Playground.

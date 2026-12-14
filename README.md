@@ -45,7 +45,21 @@ Il Playground è un servizio pubblico del progetto Rust, usato anche da mdBook p
 
 ## Progressi
 
-I progressi (codice scritto, esercizi completati, passo raggiunto nei progetti, risposte alle domande e calendario del ripasso) restano nel `localStorage` del browser. Con **Esporta** e **Importa**, in fondo all'indice, puoi salvarli in un file JSON e spostarli su un altro dispositivo. L'importazione accetta solo file esportati dall'app, anche dalle versioni precedenti, scarta i dati che non riconosce e chiede conferma prima di sostituire i progressi presenti.
+I progressi (codice scritto, esercizi completati, passo raggiunto nei progetti, risposte alle domande e calendario del ripasso) restano nel `localStorage` del browser.
+
+### Sincronizzare più dispositivi
+
+Dalla pagina **Sincronizza i dispositivi**, in fondo all'indice, puoi collegare l'app a un Gist segreto sul tuo account GitHub, senza altri servizi:
+
+1. crea un [token GitHub con il solo permesso `gist`](https://github.com/settings/tokens/new?scopes=gist&description=Rust%20in%20pratica);
+2. incollalo nella pagina e premi **Collega**: se il Gist `rust-in-pratica.json` non esiste, l'app lo crea;
+3. ripeti sugli altri dispositivi con lo stesso token.
+
+La sincronizzazione parte all'apertura, quando torni sulla pagina, pochi secondi dopo ogni modifica e con **Sincronizza ora**. Ogni dato ha il momento della sua ultima modifica: se lo stesso esercizio cambia su due dispositivi vince la modifica più recente, e gli esercizi superati non si perdono mai. Il token resta solo nel browser, in una chiave separata che non finisce nelle esportazioni; **Scollega** lo toglie. Un Gist segreto non compare nel profilo, ma chi ne conosce l'indirizzo può leggerlo.
+
+### Esportare e importare
+
+Con **Esporta** e **Importa**, in fondo all'indice, puoi salvarli in un file JSON e spostarli su un altro dispositivo. L'importazione accetta solo file esportati dall'app, anche dalle versioni precedenti, scarta i dati che non riconosce e chiede conferma prima di sostituire i progressi presenti.
 
 Ogni esercizio superato registra la versione del verificatore e un'impronta del codice. Gli esercizi segnati come completati da una versione precedente dell'app, che controllava solo la struttura del codice senza compilarlo, restano visibili con il segno ↻ «da riverificare»: il codice salvato non si perde, e basta premere Verifica per confermarli.
 
@@ -76,6 +90,7 @@ Ogni esercizio superato registra la versione del verificatore e un'impronta del 
 - Il lettore JSON del progetto è un sottoinsieme dichiarato: niente escape nelle stringhe né esponenti, e accetta numeri come `01` che lo standard rifiuta.
 - Gli esercizi usano solo la libreria standard, perché `test.js` li verifica con `rustc` senza scaricare crate. I crate `csv` e `serde` compaiono solo negli esempi.
 - La mappa dei prerequisiti riconosce i costrutti con espressioni regolari: è un controllo euristico, non un'analisi del codice.
+- La sincronizzazione legge, unisce e riscrive il Gist senza blocchi: se due dispositivi sincronizzano nello stesso istante, una delle due scritture può andare persa sul Gist, ma resta sul dispositivo e torna alla sincronizzazione successiva.
 - Il simulatore di memoria invita a prevedere il passo successivo, ma non raccoglie la previsione.
 - Niente benchmark Python/Rust: tempi misurati su un server condiviso come il Playground non sarebbero riproducibili.
 
@@ -104,8 +119,8 @@ node smoke.js               # prova manuale con il Playground vero (serve la ret
 - ogni lezione abbia obiettivi, prerequisiti (solo lezioni precedenti) e riepilogo, e ogni prova abbia consegna e verifica;
 - ogni caso in `fixtures.js` venga accettato o rifiutato come previsto;
 - gli scenari del simulatore siano coerenti (righe evidenziate valide, frecce verso elementi presenti);
-- le funzioni di `logic.js` diano i risultati attesi con date fittizie (fine mese, anni bisestili, ora legale).
+- le funzioni di `logic.js` diano i risultati attesi con date fittizie (fine mese, anni bisestili, ora legale), e che l'unione dei progressi della sincronizzazione scelga la modifica più recente, rispetti le cancellazioni e non perda i traguardi.
 
-`ui-test.js` apre l'app in Chromium con il Playground simulato, risposte trattenute e orologio fisso, e controlla: modifiche, Ricomincia e cambio di pagina durante una verifica; completamenti delle versioni precedenti; esportazione e importazione; opzioni mescolate; calendario del ripasso; esiti dei frammenti e link al Playground (senza richieste al caricamento); prove a piccoli passi salvate con la propria chiave; riquadro «Da sapere», indice, glossario, domande «perché» e panoramiche dei progetti; assenza di scorrimento orizzontale su mobile. Non contatta il Playground vero, quindi la CI non dipende da un servizio pubblico.
+`ui-test.js` apre l'app in Chromium con il Playground simulato, risposte trattenute e orologio fisso, e controlla: modifiche, Ricomincia e cambio di pagina durante una verifica; completamenti delle versioni precedenti; esportazione e importazione; opzioni mescolate; calendario del ripasso; esiti dei frammenti e link al Playground (senza richieste al caricamento); prove a piccoli passi salvate con la propria chiave; riquadro «Da sapere», indice, glossario, domande «perché» e panoramiche dei progetti; sincronizzazione tra due dispositivi con un GitHub simulato (token rifiutato, Gist segreto creato e ritrovato, codice che passa da un dispositivo all'altro, token mai salvato nei progressi né nel Gist, nessuna richiesta senza collegamento); su mobile, in ogni pagina, nessun elemento che esce dalla colonna. Non contatta il Playground vero né GitHub, quindi la CI non dipende da un servizio pubblico.
 
 La CI su GitHub Actions (`.github/workflows/ci.yml`) esegue `node test.js`, `node build.js --check` e `node ui-test.js` a ogni push e pull request. Una CI verde non prova che il Playground vero risponda: per quello c'è `node smoke.js`, da lanciare a mano.

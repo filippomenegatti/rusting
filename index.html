@@ -71,6 +71,7 @@ main h2{font-size:clamp(24px,2.6vw,30px);margin:34px 0 12px}
 .theory h3{font:700 19px/1.3 "Fira Sans",sans-serif;margin:28px 0 8px}
 .theory h3:first-child{margin-top:0}
 .theory pre.snip{font-size:14px;margin:10px 0 18px;max-width:66ch}
+.theory pre:not(.code){background:var(--code);color:var(--codeink);border-radius:12px;padding:14px 18px;margin:10px 0 18px;max-width:66ch;font-size:13.5px;line-height:1.6;overflow-x:auto}
 .theory .py{border-left:4px solid var(--rust);background:var(--panel);padding:10px 14px;border-radius:0 10px 10px 0;max-width:66ch}
 .theory .py b{display:block;font-size:14px;color:var(--rustd);margin-bottom:2px}
 .theory table{border-collapse:collapse;margin:10px 0 18px;max-width:66ch;font-size:15px}
@@ -108,6 +109,13 @@ details.snipres .term{margin:4px 0 0}
 .gld[hidden]{display:none}
 .glos dt{font-weight:700;margin-top:14px}
 .glos dd{margin:2px 0 0;max-width:70ch}
+.sync{max-width:70ch}
+.sync ol{padding-left:1.3em}.sync li{margin:0 0 10px}
+.sync .row{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+.sync input{font:15px "JetBrains Mono",monospace;min-height:44px;padding:0 12px;border-radius:9px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);flex:1 1 260px;min-width:0}
+.sync .st{background:var(--panel);border-radius:10px;padding:10px 14px;margin:14px 0}
+.sync .st.bad{background:var(--badbg,var(--panel));color:var(--bad);font-weight:600}
+.sync small{color:var(--mute)}
 .local{background:var(--panel);border-radius:10px;padding:8px 16px;margin:0 0 16px;max-width:75ch}
 .local p{margin:0 0 4px}
 .local dt{font-weight:600;margin-top:6px}
@@ -558,7 +566,7 @@ const Logic = (() => {
   function validProgress(j, ctx) {
     if (!j || typeof j != "object" || j.app !== "rusting") throw new Error("Il file non è un'esportazione di questa app.");
     if (![1, 2, 3].includes(j.schema)) throw new Error("Versione del file non supportata.");
-    const out = { code: {}, done: {}, step: {}, quiz: {}, rev: {}, ok: {}, qt: {} };
+    const out = { code: {}, done: {}, step: {}, quiz: {}, rev: {}, ok: {}, qt: {}, t: {} };
     const obj = x => x && typeof x == "object" ? Object.entries(x) : [];
     const int = (v, lo, hi) => Number.isInteger(v) && v >= lo && v < hi;
     for (const [k, v] of obj(j.code)) if (ctx.keys.has(k) && typeof v == "string" && v.length < 200000) out.code[k] = v;
@@ -569,11 +577,72 @@ const Logic = (() => {
     if (j.schema >= 3) {
       for (const [k, v] of obj(j.ok)) if (out.done[k] && v && int(v.v, 1, 1000) && /^[0-9a-f]{8}$/.test(v.h)) out.ok[k] = { v: v.v, h: v.h };
       for (const [k, v] of obj(j.qt)) if (ctx.options.has(k) && int(v, 1, 1e6)) out.qt[k] = v;
+      const known = { code: ctx.keys, step: ctx.steps, quiz: ctx.options, rev: ctx.options, qt: ctx.options };
+      for (const [id, v] of obj(j.t)) {
+        const i = id.indexOf("/"), part = id.slice(0, i), k = id.slice(i + 1);
+        if (i > 0 && known[part] && known[part].has(k) && int(v, 1, 1e14)) out.t[id] = v;
+      }
     }
     return out;
   }
 
-  return { INTERVALS, hash, order, isDay, addDays, review, validProgress };
+  // Sincronizzazione tra dispositivi.
+  // Le parti modificabili (codice, passo, risposte, ripasso, tentativi) hanno, per ogni chiave,
+  // il momento dell'ultima modifica in t["parte/chiave"] (millisecondi). Una chiave cancellata
+  // conserva il suo momento: così la cancellazione vince su un valore più vecchio.
+  // done e ok sono traguardi: si sommano e non si perdono mai.
+  const STAMPED = ["code", "step", "quiz", "rev", "qt"];
+  // Confronto profondo indipendente dall'ordine delle chiavi.
+  const canon = x => x && typeof x == "object" ? (Array.isArray(x) ? x.map(canon) : Object.fromEntries(Object.keys(x).sort().map(k => [k, canon(x[k])]))) : x;
+  const same = (x, y) => JSON.stringify(canon(x)) === JSON.stringify(canon(y));
+
+  // Segna in next.t le chiavi cambiate rispetto a prev, con il momento now.
+  function stamp(prev, next, now) {
+    next.t = next.t || {};
+    for (const p of STAMPED) {
+      const a = prev[p] || {}, b = next[p] || {};
+      for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) if (!same(a[k], b[k])) next.t[p + "/" + k] = now;
+    }
+    return next;
+  }
+
+  // Unisce i progressi di questo dispositivo (L) con quelli salvati altrove (R).
+  // Per ogni chiave vince la modifica più recente. A parità di momento (dati di prima della
+  // sincronizzazione, senza momento) vince il valore presente; se ci sono tutti e due:
+  // il passo e i tentativi più avanti, il ripasso nella scatola più alta, il codice che ha
+  // superato la verifica, altrimenti quello di questo dispositivo.
+  function merge(L, R) {
+    const out = { code: {}, done: {}, step: {}, quiz: {}, rev: {}, ok: {}, qt: {}, t: {} };
+    const tl = L.t || {}, tr = R.t || {};
+    const passed = (S, k) => S.ok && S.ok[k] && typeof S.code[k] == "string" && S.ok[k].h === hash(S.code[k]);
+    const tie = (p, k) => {
+      const a = L[p][k], b = R[p][k];
+      if (p == "step" || p == "qt") return b > a ? R : L;
+      if (p == "rev") return b.b > a.b || (b.b == a.b && b.due > a.due) ? R : L;
+      if (p == "code") return !passed(L, k) && passed(R, k) ? R : L;
+      return L;
+    };
+    for (const p of STAMPED) {
+      L[p] = L[p] || {}; R[p] = R[p] || {};
+      const fromT = t => Object.keys(t).filter(id => id.startsWith(p + "/")).map(id => id.slice(p.length + 1));
+      for (const k of new Set([...Object.keys(L[p]), ...Object.keys(R[p]), ...fromT(tl), ...fromT(tr)])) {
+        const id = p + "/" + k, a = tl[id] || 0, b = tr[id] || 0, inL = k in L[p], inR = k in R[p];
+        const src = a != b ? (a > b ? L : R) : inL != inR ? (inL ? L : R) : inL ? tie(p, k) : L;
+        if (k in src[p]) out[p][k] = src[p][k];
+        if (a || b) out.t[id] = Math.max(a, b);
+      }
+    }
+    for (const S of [L, R]) for (const k of Object.keys(S.done || {})) out.done[k] = 1;
+    for (const k of Object.keys(out.done)) {
+      const a = (L.ok || {})[k], b = (R.ok || {})[k];
+      const good = o => o && typeof out.code[k] == "string" && o.h === hash(out.code[k]);
+      const pick = !a ? b : !b ? a : a.v != b.v ? (a.v > b.v ? a : b) : good(b) && !good(a) ? b : a;
+      if (pick) out.ok[k] = pick;
+    }
+    return out;
+  }
+
+  return { INTERVALS, hash, order, isDay, addDays, review, validProgress, STAMPED, stamp, merge, same };
 })();
 
 
@@ -7020,14 +7089,21 @@ const PLAY_API = "https://play.rust-lang.org/execute";
 // ok:   per ogni traguardo verificato dal verificatore attuale, la sua versione e l'hash del codice.
 //       Un done senza ok valido viene da una versione precedente e va riverificato.
 // qt:   tentativi rifatti per domanda, per mescolare le opzioni a ogni nuovo tentativo.
-const PARTS = ["code", "done", "step", "quiz", "rev", "ok", "qt"];
+// t:    per sincronizzare, il momento dell'ultima modifica di ogni chiave (vedi Logic.stamp).
+const PARTS = ["code", "done", "step", "quiz", "rev", "ok", "qt", "t"];
 let S = Object.fromEntries(PARTS.map(k => [k, {}]));
 try { const j = JSON.parse(localStorage.getItem(KEY) || "null"); if (j) S = Object.assign(S, j); } catch (e) {}
 for (const k of PARTS) if (!S[k] || typeof S[k] != "object") S[k] = {};
 let saveFailed = false;
-const save = () => {
+// Copia delle parti marcate all'ultimo salvataggio: save() segna le chiavi cambiate da allora.
+const snapshot = () => JSON.parse(JSON.stringify(Object.fromEntries(Logic.STAMPED.map(p => [p, S[p]]))));
+let snap = snapshot();
+const save = (opts = {}) => {
+  if (opts.stamp !== false) Logic.stamp(snap, S, Date.now());
+  snap = snapshot();
   try { localStorage.setItem(KEY, JSON.stringify(S)); saveFailed = false; }
   catch (e) { if (!saveFailed) { saveFailed = true; if ($("#nav")) renderNav(route()); } }
+  if (opts.stamp !== false) syncLater();
 };
 const verified = key => !!S.done[key] && !!S.ok[key] && S.ok[key].v === Verify.VERSION;
 const legacy = key => !!S.done[key] && !verified(key);
@@ -7099,12 +7175,13 @@ function route() {
   if ((m = h.match(/^allenamento-(.+)$/)) && PRACTICE.some(p => p.id == m[1])) return { kind: "a", id: m[1] };
   if (h == "ripasso") return { kind: "r", id: "ripasso" };
   if (h == "glossario") return { kind: "g", id: "glossario" };
+  if (h == "sincronizza") return { kind: "s", id: "sincronizza" };
   const first = items().find(x => !S.done[x.key]) || items()[0];
   if (first.kind == "p") S.step[first.id] = first.si;
   return { kind: first.kind, id: first.id };
 }
 function go(kind, id) {
-  const h = ({ l: "lezione-", p: "progetto-", a: "allenamento-", r: "", g: "" })[kind] + id;
+  const h = ({ l: "lezione-", p: "progetto-", a: "allenamento-", r: "", g: "", s: "" })[kind] + id;
   if (location.hash.slice(1) == h) render(); else location.hash = h;
 }
 
@@ -7127,9 +7204,10 @@ function renderNav(r) {
   const due = dueQuestions().length, tracked = Object.keys(S.rev).length;
   h += `<h3>Ripasso</h3><a href="#ripasso" class="${r.kind == "r" ? "on" : ""}"><span class="dot ${due ? "part" : tracked ? "done" : ""}">${due || (tracked ? "✓" : "")}</span><span>Domande da ripassare<small>${due ? due + " da fare oggi" : tracked ? "niente per oggi" : "rispondi alle domande nelle lezioni"}</small></span></a>`;
   h += `<a href="#glossario" class="${r.kind == "g" ? "on" : ""}"><span class="dot">A</span><span>Glossario<small>i termini del corso, in italiano e in inglese</small></span></a>`;
-  h += `<h3>I tuoi progressi</h3><div class="io"><button id="exp">Esporta</button><button id="imp">Importa</button><input type="file" id="impf" accept="application/json,.json" hidden></div>
+  h += `<h3>I tuoi progressi</h3><a href="#sincronizza" id="navsync" class="${r.kind == "s" ? "on" : ""}"><span class="dot ${sync ? (syncState.bad ? "old" : "done") : ""}">⇅</span><span>Sincronizza i dispositivi<small>${esc(syncShort())}</small></span></a>
+   <div class="io"><button id="exp">Esporta</button><button id="imp">Importa</button><input type="file" id="impf" accept="application/json,.json" hidden></div>
    ${hasBackup() ? `<p class="iomsg"><button id="undoimp">Annulla l'ultima importazione</button></p>` : ""}
-   <p class="iomsg ${saveFailed ? "bad" : ""}" id="iomsg" aria-live="polite">${esc(saveFailed ? "Attenzione: il browser non riesce a salvare i progressi (memoria piena o navigazione privata). Esporta un file per non perderli." : navMsg || "Salvati in questo browser. Esporta un file per spostarli su un altro dispositivo.")}</p>`;
+   <p class="iomsg ${saveFailed ? "bad" : ""}" id="iomsg" aria-live="polite">${esc(saveFailed ? "Attenzione: il browser non riesce a salvare i progressi (memoria piena o navigazione privata). Esporta un file per non perderli." : navMsg || (sync ? "Salvati in questo browser e sincronizzati con GitHub." : "Salvati in questo browser. Per usarli altrove, sincronizzali o esporta un file."))}</p>`;
   $("#nav").innerHTML = h;
   $("#exp").onclick = exportProgress;
   $("#imp").onclick = () => $("#impf").click();
@@ -7649,6 +7727,128 @@ document.addEventListener("click", e => {
 });
 
 /* ---------- avvio ---------- */
+/* ---------- sincronizzazione tra dispositivi (Gist segreto su GitHub) ---------- */
+// Il token resta solo in questo browser, in una chiave separata: non finisce nelle esportazioni.
+// A ogni sincronizzazione: legge il Gist, unisce con Logic.merge, salva qui e, se serve, sul Gist.
+const SYNC_KEY = KEY + "-sync", GIST_FILE = "rust-in-pratica.json", GH = "https://api.github.com";
+const TOKEN_URL = "https://github.com/settings/tokens/new?scopes=gist&description=Rust%20in%20pratica";
+let sync = null;
+try { sync = JSON.parse(localStorage.getItem(SYNC_KEY) || "null"); if (!sync || typeof sync.token != "string") sync = null; } catch (e) {}
+const syncState = { busy: false, again: false, bad: false, msg: "" };
+let syncTimer = null;
+const storeSync = () => { try { if (sync) localStorage.setItem(SYNC_KEY, JSON.stringify(sync)); else localStorage.removeItem(SYNC_KEY); } catch (e) {} };
+const hhmm = t => new Date(t).toLocaleString("it-IT", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+const syncShort = () => !sync ? "con un Gist segreto su GitHub" : syncState.busy ? "sincronizzazione…" : syncState.bad ? "errore: apri per i dettagli" : sync.at ? "ultima: " + hhmm(sync.at) : "collegato";
+function syncLater() { if (!sync) return; clearTimeout(syncTimer); syncTimer = setTimeout(() => runSync("save"), 3000); }
+function showSync() {
+  const n = $("#navsync");
+  if (n) { n.querySelector("small").textContent = syncShort(); n.querySelector(".dot").className = "dot " + (sync ? (syncState.bad ? "old" : "done") : ""); }
+  const st = $("#syncst");
+  if (st) { st.textContent = syncState.msg; st.className = "st" + (syncState.bad ? " bad" : ""); st.hidden = !syncState.msg; }
+}
+class GhError extends Error { constructor(msg, status) { super(msg); this.status = status; } }
+async function gh(path, opt = {}, token = sync && sync.token) {
+  let r;
+  try {
+    r = await fetch(GH + path, { method: opt.method || "GET", cache: "no-store", body: opt.body,
+      headers: { Accept: "application/vnd.github+json", Authorization: "Bearer " + token, ...(opt.body ? { "Content-Type": "application/json" } : {}) } });
+  } catch (e) { throw new GhError("GitHub non è raggiungibile: sei offline? Riproverò più tardi.", 0); }
+  if (r.status == 401) throw new GhError("GitHub non accetta il token: forse è scaduto o è stato revocato. Scollega e collega di nuovo con un token valido.", 401);
+  if (r.status == 403 || r.status == 429) throw new GhError("GitHub rifiuta la richiesta (" + r.status + "): il token potrebbe non avere il permesso «gist», oppure è stato superato il limite di richieste.", r.status);
+  if (!r.ok) throw new GhError("GitHub ha risposto con l'errore " + r.status + ".", r.status);
+  return { body: r.status == 204 ? null : await r.json(), headers: r.headers };
+}
+// Il contenuto del file nel Gist, già validato; null se il file non c'è o non è leggibile.
+async function readGist(g) {
+  const f = g.files && g.files[GIST_FILE];
+  if (!f) return null;
+  let text = f.content;
+  if (f.truncated || typeof text != "string") text = await (await fetch(f.raw_url, { cache: "no-store" })).text();
+  try { return validProgress(JSON.parse(text)); } catch (e) { return null; }
+}
+async function findGist() {
+  for (let page = 1; page <= 10; page++) {
+    const { body } = await gh("/gists?per_page=100&page=" + page);
+    const g = body.find(x => x.files && x.files[GIST_FILE]);
+    if (g || body.length < 100) return g || null;
+  }
+  return null;
+}
+const progressData = src => ({ app: "rusting", schema: 3, exported: new Date().toISOString(), ...Object.fromEntries(PARTS.map(k => [k, src[k]])) });
+async function runSync(reason) {
+  if (!sync) return;
+  if (syncState.busy) { syncState.again = true; return; }
+  clearTimeout(syncTimer);
+  syncState.busy = true; syncState.bad = false; syncState.msg = "Sincronizzazione in corso…"; showSync();
+  try {
+    let remote = null, have = false;
+    if (sync.gist) {
+      try { remote = await readGist((await gh("/gists/" + sync.gist)).body); have = true; }
+      catch (e) { if (e.status != 404) throw e; sync.gist = null; }
+    }
+    if (!have) { const g = await findGist(); if (g) { sync.gist = g.id; remote = await readGist((await gh("/gists/" + g.id)).body); } }
+    const local = Object.fromEntries(PARTS.map(k => [k, S[k]]));
+    const merged = remote ? Logic.merge(local, remote) : local;
+    if (!Logic.same(merged, local)) {
+      for (const k of PARTS) S[k] = merged[k];
+      revList = null; save({ stamp: false });
+      // Ridisegna, ma senza disturbare chi sta scrivendo o aspettando una verifica.
+      if (running || (document.activeElement && document.activeElement.tagName == "TEXTAREA")) renderNav(route());
+      else { const y = scrollY; render(); scrollTo(0, y); }
+    }
+    if (!remote || !Logic.same(merged, remote)) {
+      const files = { [GIST_FILE]: { content: JSON.stringify(progressData(merged), null, 1) } };
+      if (sync.gist) await gh("/gists/" + sync.gist, { method: "PATCH", body: JSON.stringify({ files }) });
+      else sync.gist = (await gh("/gists", { method: "POST", body: JSON.stringify({ description: "Progressi di Rust in pratica", public: false, files }) })).body.id;
+    }
+    sync.at = Date.now(); storeSync();
+    syncState.msg = "Sincronizzato: " + hhmm(sync.at) + ".";
+  } catch (e) {
+    syncState.bad = true;
+    syncState.msg = e instanceof GhError ? e.message : "Sincronizzazione non riuscita: " + e.message;
+  } finally {
+    syncState.busy = false; showSync();
+    if (syncState.again && sync) { syncState.again = false; runSync("again"); }
+  }
+}
+async function connectSync(token) {
+  token = token.trim();
+  if (!token) return;
+  syncState.bad = false; syncState.msg = "Controllo il token…"; showSync();
+  try {
+    const { body, headers } = await gh("/user", {}, token);
+    const scopes = headers.get("x-oauth-scopes");
+    if (scopes != null && !scopes.split(",").map(x => x.trim()).includes("gist")) throw new GhError("Il token non ha il permesso «gist»: creane uno con quella casella spuntata.", 403);
+    sync = { token, login: body.login }; storeSync();
+  } catch (e) { syncState.bad = true; syncState.msg = e.message; showSync(); return; }
+  render();
+  await runSync("connect");
+}
+function syncView() {
+  const m = $("#main");
+  if (!sync) {
+    m.innerHTML = `<p class="crumb">I tuoi progressi</p><h1>Sincronizza i dispositivi</h1>
+     <div class="sync"><p class="lead">Per ritrovare esercizi, codice e ripasso su ogni dispositivo, l'app li salva in un Gist segreto sul tuo account GitHub. Non serve nessun altro servizio.</p>
+     <ol><li><a href="${TOKEN_URL}" target="_blank" rel="noopener">Crea un token su GitHub</a> con il solo permesso <b>gist</b>, già selezionato dal link. Scegli una scadenza, poi premi <i>Generate token</i> e copialo.</li>
+     <li>Incollalo qui sotto e premi <b>Collega</b>.</li>
+     <li>Ripeti sugli altri dispositivi con lo stesso token: troveranno lo stesso Gist.</li></ol>
+     <div class="row"><input id="synctok" type="password" autocomplete="off" spellcheck="false" placeholder="ghp_…" aria-label="Token GitHub"><button class="pri" id="syncgo">Collega</button></div>
+     <p class="st" id="syncst" hidden></p>
+     <p><small>Il token resta solo in questo browser e non finisce nelle esportazioni. Dà accesso ai soli Gist, e puoi revocarlo in qualsiasi momento dalle impostazioni di GitHub. Un Gist segreto non compare nel tuo profilo, ma chi ne conosce l'indirizzo può leggerlo: contiene solo i progressi e il codice degli esercizi.</small></p></div>`;
+    $("#syncgo").onclick = () => connectSync($("#synctok").value);
+    $("#synctok").onkeydown = e => { if (e.key == "Enter") connectSync(e.target.value); };
+  } else {
+    m.innerHTML = `<p class="crumb">I tuoi progressi</p><h1>Sincronizza i dispositivi</h1>
+     <div class="sync"><p class="lead">Collegato a GitHub${sync.login ? " come <b>" + esc(sync.login) + "</b>" : ""}. I progressi si sincronizzano all'apertura, quando torni sulla pagina e pochi secondi dopo ogni modifica.</p>
+     <p class="st" id="syncst" hidden></p>
+     <div class="row"><button class="pri" id="syncnow">Sincronizza ora</button><button id="syncoff">Scollega questo dispositivo</button></div>
+     ${sync.gist ? `<p><small>I dati sono nel Gist <a href="https://gist.github.com/${esc(sync.gist)}" target="_blank" rel="noopener">${esc(sync.gist.slice(0, 8))}…</a>.</small></p>` : ""}
+     <p><small>Se lo stesso esercizio cambia su due dispositivi, vince la modifica più recente. Gli esercizi superati non si perdono mai. Scollegando, il token viene tolto da questo browser e i progressi restano qui; per revocarlo del tutto, eliminalo dalle impostazioni di GitHub.</small></p></div>`;
+    $("#syncnow").onclick = () => runSync("manual");
+    $("#syncoff").onclick = () => { sync = null; storeSync(); clearTimeout(syncTimer); syncState.bad = false; syncState.msg = ""; render(); };
+  }
+  showSync();
+}
 function render() {
   if (running) { running.abort(); running = null; }
   const r = route();
@@ -7658,8 +7858,9 @@ function render() {
   else if (r.kind == "p") projectView(r.id);
   else if (r.kind == "a") practiceView(r.id);
   else if (r.kind == "g") glossaryView();
+  else if (r.kind == "s") syncView();
   else ripassoView();
-  const t = r.kind == "l" ? lessonTitle(r.id) : r.kind == "p" ? PROJECTS.find(p => p.id == r.id).title : r.kind == "a" ? PRACTICE.find(p => p.id == r.id).title : r.kind == "g" ? "Glossario" : "Ripasso";
+  const t = r.kind == "l" ? lessonTitle(r.id) : r.kind == "p" ? PROJECTS.find(p => p.id == r.id).title : r.kind == "a" ? PRACTICE.find(p => p.id == r.id).title : r.kind == "g" ? "Glossario" : r.kind == "s" ? "Sincronizza" : "Ripasso";
   document.title = t + " · Rust in pratica";
   decorate($("#main"));
   $("#nav").classList.remove("open"); $("#navbtn").setAttribute("aria-expanded", "false");
@@ -7667,6 +7868,8 @@ function render() {
 addEventListener("hashchange", () => { render(); scrollTo({ top: 0 }); });
 $("#navbtn").onclick = () => { const o = $("#nav").classList.toggle("open"); $("#navbtn").setAttribute("aria-expanded", o); };
 render();
+if (sync) runSync("load");
+document.addEventListener("visibilitychange", () => { if (sync) runSync(document.hidden ? "hide" : "visible"); });
 }
 </script>
 </body>

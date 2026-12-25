@@ -124,3 +124,6 @@ node smoke.js               # prova manuale con il Playground vero (serve la ret
 `ui-test.js` apre l'app in Chromium con il Playground simulato, risposte trattenute e orologio fisso, e controlla: modifiche, Ricomincia e cambio di pagina durante una verifica; completamenti delle versioni precedenti; esportazione e importazione; opzioni mescolate; calendario del ripasso; esiti dei frammenti e link al Playground (senza richieste al caricamento); prove a piccoli passi salvate con la propria chiave; riquadro «Da sapere», indice, glossario, domande «perché» e panoramiche dei progetti; sincronizzazione tra due dispositivi con un GitHub simulato (token rifiutato, Gist segreto creato e ritrovato, codice che passa da un dispositivo all'altro, token mai salvato nei progressi né nel Gist, nessuna richiesta senza collegamento); su mobile, in ogni pagina, nessun elemento che esce dalla colonna. Non contatta il Playground vero né GitHub, quindi la CI non dipende da un servizio pubblico.
 
 La CI su GitHub Actions (`.github/workflows/ci.yml`) esegue `node test.js`, `node build.js --check` e `node ui-test.js` a ogni push e pull request. Una CI verde non prova che il Playground vero risponda: per quello c'è `node smoke.js`, da lanciare a mano.
+
+## Licenza
+[MIT](LICENSE)

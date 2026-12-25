@@ -19,6 +19,7 @@ const items = [
   ...PROJECTS.flatMap(p => p.steps.map((s, i) => ({ ...s, key: p.id + "-" + (i + 1) }))),
 ];
 const byKey = Object.fromEntries(items.map(i => [i.key, i]));
+const EXE = process.platform === "win32" ? ".exe" : ""; // su Windows rustc -o non aggiunge l'estensione da solo
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "rusting-"));
 let failures = 0, n = 0;
 const fail = (...a) => { failures++; console.error("FAIL", ...a); };
@@ -27,11 +28,11 @@ function run(code, tests = false) {
   const d = path.join(tmp, "p" + n++);
   fs.mkdirSync(d);
   fs.writeFileSync(path.join(d, "main.rs"), code);
-  const args = ["--edition", V.EDITION, "-A", "warnings", ...(tests ? ["--test", "--crate-type", "lib"] : []), "-o", path.join(d, "main"), path.join(d, "main.rs")];
+  const args = ["--edition", V.EDITION, "-A", "warnings", ...(tests ? ["--test", "--crate-type", "lib"] : []), "-o", path.join(d, "main" + EXE), path.join(d, "main.rs")];
   const c = cp.spawnSync("rustc", args, { encoding: "utf8", timeout: 60000 });
   if (c.error) throw new Error("rustc non disponibile o in timeout: " + c.error.message);
   if (c.status !== 0) return { status: "compile_error", stderr: c.stderr };
-  const r = cp.spawnSync(path.join(d, "main"), [], { encoding: "utf8", timeout: 5000 });
+  const r = cp.spawnSync(path.join(d, "main" + EXE), [], { encoding: "utf8", timeout: 5000 });
   if (r.error || r.status !== 0) return { status: "runtime_error", stdout: r.stdout || "", stderr: (r.stderr || "") + (r.error ? r.error.message : "") };
   return { status: "ok", stdout: r.stdout };
 }
